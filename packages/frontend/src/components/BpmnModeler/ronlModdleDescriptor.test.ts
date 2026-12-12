@@ -30,6 +30,66 @@ describe('ronlModdleDescriptor', () => {
     expect(task.get('ronl:signatureRef')).toBe('besluit-gb-besluit');
     expect(task.$attrs['ronl:signatureRef']).toBeUndefined();
   });
+
+  // The linked-document attributes (#362). Unregistered, they still survived a
+  // save through $attrs, but nothing pinned that, and a save that dropped them
+  // would silently switch off the RONL Business API's completion check (#372).
+  test.each([
+    ['linkedDocumentRef', 'rip-inkoopplan-vol:2640968:optional'],
+    ['documentFigures', 'rip-projectraming=totaal,onvoorzien,prijspeil'],
+    [
+      'documentChecklist',
+      'rip-verzamelmap-vg=V&amp;G-plan ontwerpfase|Risico-inventarisatie V&amp;G',
+    ],
+    ['kredietCheck', 'projectkredietDekking:rip-projectraming'],
+  ])('registers %s on a userTask', async (name, value) => {
+    const task = await parseUserTask(`ronl:${name}="${value}"`);
+    expect(task.get(`ronl:${name}`)).toBe(value.replace(/&amp;/g, '&'));
+    expect(task.$attrs[`ronl:${name}`]).toBeUndefined();
+  });
+});
+
+const RIP = join(__dirname, '../../../../../examples/organizations/flevoland');
+const LINKED_DOCUMENT_ATTRS =
+  /\bronl:(linkedDocumentRef|documentFigures|documentChecklist|kredietCheck)="([^"]*)"/g;
+
+// bpmn-moddle escapes differently from the source files (`&#38;` for `&amp;`,
+// `ö` for `&#246;`), so values are compared decoded.
+const decode = (value: string) =>
+  value
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
+describe('ronlModdleDescriptor — linked-document attributes (#372)', () => {
+  // Opening and re-saving each RIP model keeps every linked-document
+  // attribute, per element and value.
+  test.each([
+    'rip-phase-21/RipR21Process.bpmn',
+    'rip-phase-22/RipR22Process.bpmn',
+    'rip-phase-23/RipR23Process.bpmn',
+    'rip-phase-24/RipR24Process.bpmn',
+  ])('round-trips every linked-document attribute of %s', async (file) => {
+    const original = readFileSync(join(RIP, file), 'utf8');
+    const moddle = new BpmnModdle({ ronl: ronlModdleDescriptor });
+    const { rootElement } = await moddle.fromXML(original);
+    const { xml: saved } = await moddle.toXML(rootElement, { format: true });
+
+    const attrs = (xml: string) =>
+      [...xml.matchAll(/<[\w:]+\s[^>]*?\bid="([^"]+)"[^>]*>/g)]
+        .flatMap(([tag, id]) =>
+          [...tag.matchAll(LINKED_DOCUMENT_ATTRS)].map(
+            ([, name, value]) => `${id}|${name}|${decode(value)}`
+          )
+        )
+        .sort();
+
+    expect(attrs(original).length).toBeGreaterThan(0);
+    expect(attrs(saved)).toEqual(attrs(original));
+  });
 });
 
 const EXAMPLES = join(__dirname, '../../../public/examples/flevoland');

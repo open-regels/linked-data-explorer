@@ -20,6 +20,30 @@
           "isAttr": true,
           "type": "String",
           "description": "The document template a signature task signs. Bundled at deploy like a documentRef, but names exactly one template."
+        },
+        {
+          "name": "linkedDocumentRef",
+          "isAttr": true,
+          "type": "String",
+          "description": "A document that stays in eDOCS, as <template>:<eDOCS number>[:optional] (#362). The RONL Business API checks it is linked before the task completes."
+        },
+        {
+          "name": "documentFigures",
+          "isAttr": true,
+          "type": "String",
+          "description": "Figures the task reads from a linked document, as <template>=<figure>,<figure> (#362)."
+        },
+        {
+          "name": "documentChecklist",
+          "isAttr": true,
+          "type": "String",
+          "description": "Items a linked document must cover, as <template>=<item>|<item> (#362)."
+        },
+        {
+          "name": "kredietCheck",
+          "isAttr": true,
+          "type": "String",
+          "description": "A credit check on a linked document's figures, as <variable>:<template> (#362)."
         }
       ]
     },
