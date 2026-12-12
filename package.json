@@ -36,7 +36,7 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2"
+    "lint-staged": "^17.6.3"
   },
   "lint-staged": {
     "packages/frontend/**/*.{js,jsx,ts,tsx,json,css,md}": [
