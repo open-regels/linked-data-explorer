@@ -36,7 +36,7 @@ jest.mock('../services/dmn-validation.service', () => ({
 jest.mock('../services/assets.service', () => ({ recordDeployedBundle: jest.fn() }));
 
 import { operatonService } from '../services/operaton.service';
-import { resetRateSlots } from '../services/testDeploy.service';
+import { MAX_TEST_DEPLOY_DECISIONS, resetRateSlots } from '../services/testDeploy.service';
 import { config } from '../utils/config';
 import dmnRoutes from './dmn.routes';
 import { versionMiddleware } from '../middleware/version.middleware';
@@ -130,6 +130,32 @@ describe('POST /v1/dmns/deploy', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('INVALID_INPUT');
+  });
+
+  // The key lookup makes one engine call per decision and runs before the rate
+  // slot is taken, so its length is capped (#358).
+  const drd = (count: number) =>
+    `<definitions id="d">${Array.from({ length: count }, (_, i) => `<decision id="k${i}"/>`).join('')}</definitions>`;
+
+  test(`signed out, more than ${MAX_TEST_DEPLOY_DECISIONS} decisions: 400, and no engine call (#358)`, async () => {
+    const res = await request(makeApp())
+      .post('/v1/dmns/deploy')
+      .send({ ...body, xml: drd(MAX_TEST_DEPLOY_DECISIONS + 1) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('INVALID_INPUT');
+    expect(res.body.detail).toContain(String(MAX_TEST_DEPLOY_DECISIONS));
+    expect(op.findDecisionTenants).not.toHaveBeenCalled();
+    expect(op.deployDrd).not.toHaveBeenCalled();
+  });
+
+  test(`signed out, exactly ${MAX_TEST_DEPLOY_DECISIONS} decisions: deploys`, async () => {
+    const res = await request(makeApp())
+      .post('/v1/dmns/deploy')
+      .send({ ...body, xml: drd(MAX_TEST_DEPLOY_DECISIONS) });
+
+    expect(res.status).toBe(200);
+    expect(op.findDecisionTenants).toHaveBeenCalledTimes(MAX_TEST_DEPLOY_DECISIONS);
   });
 
   test('signed out, the 11th test deploy from one address within an hour: 429', async () => {
