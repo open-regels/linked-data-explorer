@@ -9,6 +9,7 @@ import { logger } from '../utils/logger';
 import { sparqlService } from '../services/sparql.service';
 import { shaclValidationService, ShaclLayerStatus } from '../services/shacl-validation.service';
 import { getBuildInfo } from '../utils/buildInfo';
+import { getFixtureSyncStatus } from '../services/e2eFixtures.sync';
 
 const router = Router();
 
@@ -31,6 +32,7 @@ import packageJson from '../../package.json';
  * - The running build (`build`): commit SHA and run number (#122)
  * - Service status (TriplyDB, Operaton)
  * - SHACL shape layers loaded (`shacl.complete`)
+ * - The e2e-fixtures sync (`e2eFixtures`): whether ACC's engine holds every bundle
  * - System uptime and timestamp
  *
  * An incomplete SHACL shape set does not change `status` or the HTTP code: it
@@ -71,6 +73,9 @@ router.get('/', async (_req: Request, res: Response) => {
 
     // SHACL shape layers; replaced below once the status is read
     shacl: { complete: false } as ShaclLayerStatus | { complete: false; error: string },
+
+    // e2e-fixtures sync on ACC ('off' elsewhere); synchronous, never throws
+    e2eFixtures: getFixtureSyncStatus(),
 
     // API documentation reference (API-51 compliant)
     documentation: '/v1/openapi.json',

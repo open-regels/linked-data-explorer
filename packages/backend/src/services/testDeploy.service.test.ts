@@ -51,6 +51,11 @@ describe('extractDecisionKeys', () => {
     expect(extractDecisionKeys(xml)).toEqual(['a', 'b']);
   });
 
+  test('a key that occurs twice is read once, so it is looked up once (#358)', () => {
+    const xml = '<definitions><decision id="a"/><decision id="b"/><decision id="a"/></definitions>';
+    expect(extractDecisionKeys(xml)).toEqual(['a', 'b']);
+  });
+
   test('a model without decisions gives no keys', () => {
     expect(extractDecisionKeys('<definitions id="d"><inputData id="i"/></definitions>')).toEqual(
       []

@@ -15,7 +15,7 @@ export const BODY_SIZE_LIMIT = '10mb';
 
 /**
  * The `type` strings body-parser (via `raw-body`) sets on errors it creates.
- * See https://github.com/sgort/linked-data-explorer/issues/143.
+ * See https://github.com/open-regels/linked-data-explorer/issues/143.
  *
  * A body-parser error also carries a `status`/`statusCode` that is already
  * the right HTTP status for what went wrong, but a *thrown* application

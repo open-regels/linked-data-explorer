@@ -36,7 +36,8 @@ router.get('/status', async (req: Request, res: Response) => {
 
 // #163: POST /workspaces/ensure, POST /documents and
 // GET /workspaces/:workspaceId/documents were removed. No client called them,
-// and LDE ACC/PROD ran them as stubs; the external-task worker calls
-// edocsService directly.
+// and LDE ACC/PROD ran them as stubs. The eDOCS writes belong to the RONL
+// Business API's external-task worker; LDE's own worker, which polled the same
+// topics, was removed in #372.
 
 export default router;

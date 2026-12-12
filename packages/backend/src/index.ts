@@ -6,8 +6,8 @@ import routes from './routes';
 import { corsMiddleware } from './middleware/cors.middleware';
 import { errorHandler, notFoundHandler, BODY_SIZE_LIMIT } from './middleware/error.middleware';
 import { versionMiddleware } from './middleware/version.middleware';
-import { externalTaskWorker } from './services/externalTaskWorker.service';
 import { startDsoMapTimer } from './services/dsoMap.timer';
+import { startFixtureSync } from './services/e2eFixtures.sync';
 import { startTestDeployCleanup } from './services/testDeploy.service';
 import { publishConfigProblem } from './services/triplydb.service';
 import { migrate } from './db/migrate';
@@ -91,25 +91,24 @@ const startServer = async () => {
       });
     }
 
-    externalTaskWorker.start();
     // #163: removes TestOnly deployments after 48 hours; a no-op unless
     // TEST_DEPLOY_ENABLED=true (localhost and ACC).
     startTestDeployCleanup();
     // A no-op unless DSO_MAP_NIGHTLY_UTC is set (production only).
     startDsoMapTimer();
+    // A no-op unless E2E_FIXTURES_SYNC is set (ACC only); does not block.
+    startFixtureSync();
   });
 };
 
 // Graceful shutdown
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received, shutting down gracefully...');
-  externalTaskWorker.stop();
   process.exit(0);
 });
 
 process.on('SIGINT', () => {
   logger.info('SIGINT received, shutting down gracefully...');
-  externalTaskWorker.stop();
   process.exit(0);
 });
 

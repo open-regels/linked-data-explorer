@@ -1,4 +1,6 @@
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
 
 // Load environment variables
 dotenv.config();
@@ -45,6 +47,17 @@ const formatDeploymentEnv = (env: string): string => {
     default:
       return env;
   }
+};
+
+/**
+ * Where e2e-fixtures/ is read from: <package root>/e2e-fixtures in the deploy
+ * package (the ACC workflow copies it there), else the repository root of a
+ * checkout. Resolved from this file, as utils/dsoMapConfig.ts finds config/.
+ */
+const defaultFixturesRoot = (): string => {
+  const packageRoot = path.resolve(__dirname, '../..');
+  const inPackage = path.join(packageRoot, 'e2e-fixtures');
+  return fs.existsSync(inPackage) ? inPackage : path.resolve(packageRoot, '../../e2e-fixtures');
 };
 
 const positiveInt = (value: string | undefined, fallback: number): number => {
@@ -207,6 +220,16 @@ export const config = {
     retryDelayMs: 5000,
     /** Wait after DSO answers "too many requests", unless it asks for longer. */
     throttlePauseMs: 60_000,
+  },
+
+  /**
+   * ACC keeps its engine in step with e2e-fixtures/. `syncEngine` names the
+   * engine the sync is meant for; it runs only when that is OPERATON_BASE_URL.
+   * Empty: off (every tier but ACC).
+   */
+  e2eFixtures: {
+    syncEngine: process.env.E2E_FIXTURES_SYNC || '',
+    root: process.env.E2E_FIXTURES_ROOT || defaultFixturesRoot(),
   },
 
   edocs: {

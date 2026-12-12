@@ -8,7 +8,7 @@ import { ApiResponse } from '../types/api.types';
 import { getErrorMessage, getErrorDetails, isAxiosError } from '../utils/errors';
 import { operatonService } from '../services/operaton.service';
 import { dmnValidationService } from '../services/dmn-validation.service';
-import { recordDeployedBundle } from '../services/assets.service';
+import { deployProcessBundle } from '../services/processBundleDeploy';
 import { sendProblem } from '../utils/problem';
 import { refuseOptionalEndpoint, refuseTarget, checkOperatonTarget } from '../utils/outboundUrl';
 import { config } from '../utils/config';
@@ -18,30 +18,11 @@ import {
   clientAddress,
   extractDecisionKeys,
   findBlockingKey,
+  MAX_TEST_DEPLOY_DECISIONS,
   takeRateSlot,
 } from '../services/testDeploy.service';
 
 const router = Router();
-
-/**
- * Pulls the `<process id="...">` out of raw BPMN XML, prefix-agnostic (so
- * `<bpmn:process>` and an unprefixed `<process>` both match) — the same
- * extraction BpmnModeler.tsx's own `extractBpmnProcessId` does client-side,
- * kept here as a plain regex rather than a DOM parser dependency. Used only
- * to find/create the storage row for a just-deployed bundle by its natural
- * key; falls back to `deploymentName` (validated non-blank by the caller)
- * when the XML has no `process` element to match.
- */
-function extractBpmnProcessId(bpmnXml: string): string | null {
-  // Requires an actual whitespace character immediately before `id=` (not
-  // just a word boundary) so `<bpmn:process id="REAL" xsi:id="WRONG">`
-  // captures "REAL" — a bare `\b` also matches right after the `:` in
-  // `xsi:id`, since `:` is a non-word character, so it used to backtrack
-  // onto whichever `id=`-suffixed attribute came last in the tag (#156).
-  const match = bpmnXml.match(/<(?:[\w-]+:)?process\b[^>]*\sid="([^"]*)"/);
-  const id = match?.[1]?.trim();
-  return id ? id : null;
-}
 
 /**
  * GET /api/dmns
@@ -316,69 +297,19 @@ router.post('/process/deploy', requireAuthor, async (req: Request, res: Response
       return;
     }
 
-    const result = await operatonService.deployProcess(
+    const result = await deployProcessBundle({
       bpmnXml,
       deploymentName,
       forms,
       subProcesses,
       documents,
       boardOwner,
-      organization
-    );
-
-    // The Operaton deploy above already happened and can't be undone, so a
-    // problem recording it in Postgres must never fail this response — it is
-    // reported alongside the (still successful) deploy instead. See #155.
-    let bundleRecorded = false;
-    let bundleRecordingError: string | undefined;
-    try {
-      const bpmnProcessId = extractBpmnProcessId(bpmnXml) ?? deploymentName;
-      const recordResult = await recordDeployedBundle({
-        bpmnProcessId,
-        bpmnXml,
-        organization,
-        deploymentId: result.deploymentId,
-        operatonUrl: config.operaton.baseUrl,
-        formIds: forms.map((f) => f.id),
-        documentIds: documents.map((d) => d.id),
-        boardOwner,
-      });
-      bundleRecorded = recordResult.recorded;
-      if (!recordResult.recorded) {
-        switch (recordResult.reason) {
-          case 'db-not-configured':
-            bundleRecordingError =
-              'Bundle storage is not configured (no database connection), so the process was not recorded.';
-            break;
-          case 'existing-row-not-stamped':
-            bundleRecordingError =
-              `A stored process for id "${bpmnProcessId}" was found, but marking it deployed ` +
-              `matched no row.`;
-            break;
-          case 'new-row-not-stamped':
-          default:
-            // Creation itself succeeded here — only the immediately
-            // following stamp-by-id matched no row (#156 fix round 1: the
-            // old wording, "...and creating one failed", named the wrong
-            // step).
-            bundleRecordingError = `A stored process was created for process id "${bpmnProcessId}", but marking it deployed matched no row.`;
-            break;
-        }
-      }
-    } catch (error: unknown) {
-      bundleRecorded = false;
-      bundleRecordingError = getErrorMessage(error);
-      logger.error('Bundle storage after deploy failed', getErrorDetails(error));
-    }
+      organization,
+    });
 
     res.json({
       success: true,
-      data: {
-        deploymentId: result.deploymentId,
-        resourceCount: result.resourceCount,
-        bundleRecorded,
-        ...(bundleRecordingError !== undefined ? { bundleRecordingError } : {}),
-      },
+      data: result,
       timestamp: new Date().toISOString(),
     });
   } catch (error: unknown) {
@@ -499,6 +430,15 @@ router.post('/deploy', optionalAuthor, async (req: Request, res: Response) => {
         status: 400,
         code: 'INVALID_INPUT',
         detail: 'No decision found in the DMN model.',
+      });
+      return;
+    }
+    // One engine call per key follows, before a rate slot is taken (#358).
+    if (keys.length > MAX_TEST_DEPLOY_DECISIONS) {
+      sendProblem(res, req, {
+        status: 400,
+        code: 'INVALID_INPUT',
+        detail: `A test deploy holds at most ${MAX_TEST_DEPLOY_DECISIONS} decisions; this model has ${keys.length}. Sign in to deploy it.`,
       });
       return;
     }

@@ -33,7 +33,9 @@
  *
  * The target is whatever Operaton the LDE backend is configured for. The script
  * asks it first (`GET /v1/dmns/process/deploy-target`) and refuses anything that
- * is not on this machine: a fixture bundle on a shared tier is drift.
+ * is not on this machine. ACC's backend now keeps ACC's engine in step with
+ * e2e-fixtures/ itself (design docs/superpowers/specs/2026-12-08-acc-e2e-fixtures-sync-design.md);
+ * this script stays for a local engine.
  *
  * Every run deploys a new version of everything (LDE disables Operaton's
  * duplicate filtering). That is harmless — the E2E gate reads the latest

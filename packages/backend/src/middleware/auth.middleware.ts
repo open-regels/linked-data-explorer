@@ -41,11 +41,18 @@ type Outcome =
   | { ok: false; reason: string; keysUnavailable?: boolean };
 
 /**
- * A key error that means the keys could not be fetched (Keycloak down,
- * unreachable, rate-limited), as opposed to a token naming a key the realm
- * does not have, which jwks-rsa reports as SigningKeyNotFoundError (#332).
+ * A key error that means the keys could not be fetched (Keycloak down or
+ * unreachable), as opposed to a token naming a key the realm does not have,
+ * which jwks-rsa reports as SigningKeyNotFoundError (#332).
+ *
+ * JwksRateLimitError is not an outage either (#358). jwks-rsa's cache sits
+ * outside its rate limiter, so only cache misses, that is unknown key ids,
+ * spend its ten fetches a minute. Running out of them means someone sent
+ * made-up key ids; answering 503 and logging an outage would let any caller
+ * fake one. The token is refused instead, and logged at warn with its kid.
  */
-const isKeyOutage = (err: Error): boolean => err.name !== 'SigningKeyNotFoundError';
+const REFUSED_KEY_ERRORS = new Set(['SigningKeyNotFoundError', 'JwksRateLimitError']);
+const isKeyOutage = (err: Error): boolean => !REFUSED_KEY_ERRORS.has(err.name);
 
 function bearerToken(req: Request): string | null {
   const header = req.headers.authorization;
@@ -181,7 +188,9 @@ const keys = jwksClient({
 const getKey: GetPublicKeyOrSecret = (header, callback) => {
   keys.getSigningKey(header.kid, (err, key) => {
     if (err) {
-      logger.error('Failed to get signing key', { error: err.message, kid: header.kid });
+      const details = { error: err.message, name: err.name, kid: header.kid };
+      if (isKeyOutage(err)) logger.error('Failed to get signing key', details);
+      else logger.warn('Signing key refused', details);
       callback(err);
       return;
     }

@@ -29,12 +29,23 @@ const parser = new XMLParser({
   isArray: (name) => name === 'decision',
 });
 
-/** The `id` of every `<decision>` in a DMN model, any namespace prefix, in document order. */
+/**
+ * The most decisions an anonymous test deploy may hold (#358). The key lookup
+ * makes one engine call per decision, before the rate slot is taken, so its
+ * length must be bounded. The largest example model has 7.
+ */
+export const MAX_TEST_DEPLOY_DECISIONS = 25;
+
+/**
+ * The `id` of every `<decision>` in a DMN model, any namespace prefix, in
+ * document order, each once: a repeated id would only repeat its lookup (#358).
+ */
 export function extractDecisionKeys(xml: string): string[] {
   const doc = parser.parse(xml) as { definitions?: { decision?: Array<{ '@_id'?: string }> } };
-  return (doc.definitions?.decision ?? [])
+  const ids = (doc.definitions?.decision ?? [])
     .map((d) => d['@_id'])
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  return [...new Set(ids)];
 }
 
 /** The first key that exists outside TestOnly, or null when every key is free to test. */

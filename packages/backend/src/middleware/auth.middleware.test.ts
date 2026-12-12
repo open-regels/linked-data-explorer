@@ -169,6 +169,20 @@ describe('when the signing keys cannot be fetched (#332 M-4)', () => {
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('UNAUTHENTICATED');
   });
+
+  // jwks-rsa's cache sits outside its rate limiter, so only cache misses, that
+  // is unknown key ids, spend the ten fetches a minute. Running out of them is
+  // a sign of made-up key ids, not of Keycloak being down (#358).
+  test('a JWKS rate limit answers 401, not 503 AUTH_UNAVAILABLE (#358)', async () => {
+    const rateLimited = Object.assign(new Error('Too many requests to the JWKS endpoint'), {
+      name: 'JwksRateLimitError',
+    });
+    const res = await request(appWith(withKeyError(rateLimited).requireAuthor))
+      .post('/x')
+      .set('Authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('UNAUTHENTICATED');
+  });
 });
 
 describe('optionalAuthor', () => {

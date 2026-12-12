@@ -649,6 +649,43 @@ export class OperatonService {
   }
 
   /**
+   * ACC e2e-fixtures sync: the name of the deployment holding the latest
+   * version of a process in one tenant, or `null` when it has no definition
+   * (or no deployment). The sync compares it with the fixture's fingerprint.
+   */
+  async latestProcessDeploymentName(key: string, tenantId: string): Promise<string | null> {
+    const definitions = await this.client.get('/process-definition', {
+      params: { key, tenantIdIn: tenantId, latestVersion: true },
+    });
+    const rows = (definitions.data ?? []) as Array<{ deploymentId?: string }>;
+    const deploymentId = rows[0]?.deploymentId;
+    if (!deploymentId) return null;
+    const deployment = await this.client.get(`/deployment/${engineSegment(deploymentId)}`);
+    return (deployment.data?.name as string | undefined) ?? null;
+  }
+
+  /** ACC e2e-fixtures sync: is there any deployment with exactly this name? */
+  async hasDeploymentNamed(name: string): Promise<boolean> {
+    const response = await this.client.get('/deployment', { params: { name } });
+    return ((response.data ?? []) as unknown[]).length > 0;
+  }
+
+  /**
+   * ACC e2e-fixtures sync: of these decision keys, those with no untenanted
+   * (latest) definition on the engine. These are the decisions to deploy.
+   */
+  async missingUntenantedDecisions(keys: string[]): Promise<string[]> {
+    if (keys.length === 0) return [];
+    // Operaton's /decision-definition ignores keyIn and keysIn (only `key=` filters),
+    // so this reads every latest untenanted definition and filters on the client.
+    const response = await this.client.get('/decision-definition', {
+      params: { withoutTenantId: true, latestVersion: true },
+    });
+    const present = new Set(((response.data ?? []) as Array<{ key: string }>).map((r) => r.key));
+    return keys.filter((k) => !present.has(k));
+  }
+
+  /**
    * Deploy a DRD XML to Operaton.
    */
   async deployDrd(
@@ -817,7 +854,7 @@ export class OperatonService {
    * consumer falls back to its legacy split). Infra ownership wins over caseworker
    * when both appear, since RIP processes also carry the broad `caseworker` role.
    */
-  private deriveBoardOwner(bpmnXml: string): string | undefined {
+  deriveBoardOwner(bpmnXml: string): string | undefined {
     const groups = new Set<string>();
     for (const m of bpmnXml.matchAll(/candidateGroups\s*=\s*["']([^"']+)["']/g)) {
       for (const g of m[1].split(',')) groups.add(g.trim());

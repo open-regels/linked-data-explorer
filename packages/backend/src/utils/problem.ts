@@ -3,7 +3,7 @@
  *
  * Used by the global error handler (`middleware/error.middleware.ts`) and by
  * every route that answers an error itself. See
- * https://github.com/sgort/linked-data-explorer/issues/131.
+ * https://github.com/open-regels/linked-data-explorer/issues/131.
  *
  * `type` is `about:blank` unless a caller overrides it: this API has no
  * documentation page per problem kind, and `about:blank` is the RFC's own

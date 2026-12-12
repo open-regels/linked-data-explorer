@@ -1267,7 +1267,7 @@ describe('BpmnCanvas — phases (#242)', () => {
         newSelection: [node('U', 'bpmn:UserTask')],
       })
     );
-    expect(await screen.findByText('Start van fase')).toBeTruthy();
+    expect(await screen.findByText('Starts phase')).toBeTruthy();
     expect(screen.getByText('Form selector: none')).toBeTruthy();
     expect(screen.queryByText('Phases (RBA stepper)')).toBeNull();
   });
@@ -1391,7 +1391,7 @@ describe('BpmnCanvas — the phase panel across edits (#242)', () => {
 
     act(() => modeler.eventBus.emit('selection.changed', { newSelection: [task] }));
 
-    expect(await screen.findByText(/telt dit soort element niet mee/)).toBeTruthy();
+    expect(await screen.findByText(/RBA does not count this kind of element/)).toBeTruthy();
   });
 });
 

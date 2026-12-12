@@ -18,10 +18,14 @@ jest.mock('../services/shacl-validation.service', () => ({
 jest.mock('../utils/buildInfo', () => ({
   getBuildInfo: jest.fn(),
 }));
+jest.mock('../services/e2eFixtures.sync', () => ({
+  getFixtureSyncStatus: jest.fn(),
+}));
 
 import { sparqlService } from '../services/sparql.service';
 import { shaclValidationService } from '../services/shacl-validation.service';
 import { getBuildInfo } from '../utils/buildInfo';
+import { getFixtureSyncStatus } from '../services/e2eFixtures.sync';
 import { logger } from '../utils/logger';
 import healthRoutes from './health.routes';
 import { config } from '../utils/config';
@@ -33,6 +37,9 @@ const mockAxiosGet = axios.get as jest.Mock;
 const mockWarn = logger.warn as jest.Mock;
 const mockGetLayerStatus = shaclValidationService.getLayerStatus as jest.Mock;
 const mockGetBuildInfo = getBuildInfo as jest.Mock;
+const mockGetFixtureSyncStatus = getFixtureSyncStatus as jest.Mock;
+
+const OFF_SYNC = { state: 'off', checkedAt: null, deployed: [], problems: [] };
 
 const TRACKED_BUILD = {
   sha: '56c9605c68e9a1b2c3d4e5f60718293a4b5c6d7e',
@@ -67,6 +74,8 @@ beforeEach(() => {
   mockGetLayerStatus.mockResolvedValue(COMPLETE_SHAPES);
   mockGetBuildInfo.mockReset();
   mockGetBuildInfo.mockReturnValue(TRACKED_BUILD);
+  mockGetFixtureSyncStatus.mockReset();
+  mockGetFixtureSyncStatus.mockReturnValue(OFF_SYNC);
 });
 
 describe('GET /v1/health', () => {
@@ -334,6 +343,37 @@ describe('SHACL shape layers', () => {
     expect(res.body.status).toBe('healthy');
     expect(res.body.shacl).toEqual({ complete: false, error: 'EACCES' });
     expect(mockWarn).toHaveBeenCalledWith('SHACL shape status check failed', { error: 'EACCES' });
+    expectToMatchOperation(res, 'get', '/health');
+  });
+});
+
+describe('e2e-fixtures sync', () => {
+  beforeEach(() => {
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 42 });
+    mockAxiosGet.mockResolvedValue({ status: 200 });
+  });
+
+  test('reports the sync status without changing the health status', async () => {
+    const failed = {
+      state: 'failed',
+      checkedAt: '2026-12-09T08:00:00.000Z',
+      deployed: [],
+      problems: ['x'],
+    };
+    mockGetFixtureSyncStatus.mockReturnValue(failed);
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('healthy');
+    expect(res.body.e2eFixtures).toEqual(failed);
+    expectToMatchOperation(res, 'get', '/health');
+  });
+
+  test('is present when the sync is off', async () => {
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(res.body.e2eFixtures).toEqual(OFF_SYNC);
     expectToMatchOperation(res, 'get', '/health');
   });
 });

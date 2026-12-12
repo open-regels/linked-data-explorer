@@ -33,8 +33,8 @@ on:
       # example-fixture-parity, public-example-fixture-parity, e2e-fixtures).
       # Without these paths, a change to the very files those tests check ran
       # none of them -- PR #235 reported deploy: SKIPPED. A merge of such a
-      # change also redeploys the unchanged backend to acceptance, which is
-      # harmless. #254, item 4.
+      # change also redeploys the backend to acceptance, and that redeploy is
+      # what puts changed fixtures on acceptance's engine. #254, item 4.
       - 'examples/**'
       - 'e2e-fixtures/**'
       - 'packages/frontend/public/examples/**'
@@ -195,6 +195,10 @@ jobs:
           # tsc does not emit these .ttl assets, so copy them explicitly.
           cp -r shapes deploy/
           
+          # The E2E fixtures, read at runtime from <package-root>/e2e-fixtures by
+          # the backend's sync of acceptance's engine. Acceptance only.
+          cp -r ../../e2e-fixtures deploy/e2e-fixtures
+
           # Fail here rather than ship a backend whose SHACL validator reports every
           # file "Not validated": the service starts without a missing layer. These
           # paths mirror LAYER_SPECS in src/services/shacl-validation.service.ts.
@@ -321,20 +325,26 @@ jobs:
         run: |
           echo "Checking backend health..."
           
-          # Retry up to 5 times
-          for i in {1..5}; do
-            response=$(curl -s -o /dev/null -w "%{http_code}" https://acc.backend.linkeddata.open-regels.nl/api/health)
-            
+          # Retry for up to ten minutes (#357): a restart can leave the app silent for
+          # several, and the build check in "Verify v1 endpoints" waits as long.
+          deadline=$(( $(date +%s) + 600 ))
+          i=0
+          while :; do
+            i=$((i + 1))
+            response=$(curl -s -m 10 -o /dev/null -w "%{http_code}" https://acc.backend.linkeddata.open-regels.nl/api/health || true)
+
             if [ "$response" = "200" ]; then
               echo "✅ Health check passed! Backend is healthy."
               exit 0
             fi
-            
-            echo "Attempt $i: Got HTTP $response, retrying in 10 seconds..."
-            sleep 10
+
+            remaining=$(( deadline - $(date +%s) ))
+            [ "$remaining" -le 0 ] && break
+            echo "Attempt $i: Got HTTP $response, retrying in 15 seconds (${remaining}s left)..."
+            sleep 15
           done
-          
-          echo "❌ Health check failed after 5 attempts"
+
+          echo "❌ Health check failed: no HTTP 200 within ten minutes"
           exit 1
 
       - name: Verify v1 endpoints
@@ -371,27 +381,52 @@ jobs:
           # Build and SHACL shape layers: fail unless the running app is the build this
           # run deployed AND every shape layer loaded. /v1/health reports both without
           # degrading, so read the body at any HTTP code.
-          # Allow about three minutes: the previous build keeps answering while Azure
-          # starts the new one, and "Health check" above passes against either. On
-          # 14 September the new build started 14s after a 34s window had given up.
-          # build.sha tells the two builds apart directly (#122); without it, a deploy
-          # that left the previous artifact serving would pass. A null value means a
-          # response from a build that predates the block.
+          # Wait for the deployed build against a deadline, not a count of attempts
+          # (#357). The previous build keeps answering while Azure starts the new one,
+          # and then /v1/health can be silent for minutes: on the v2026.11.3 promotion
+          # the old build answered for 40s and the app was silent for about 3.5
+          # minutes. The old window of 12 attempts (about four minutes) gave up just
+          # before the new build answered, and because the backend job failed, the
+          # frontend was skipped and production was left half-promoted.
+          #
+          # So poll for up to ten minutes, and say in the log which of the two it is
+          # waiting on: no readable answer (a restart in progress) or the previous
+          # build.sha (Azure has not swapped yet). At the deadline, the previous
+          # build.sha means the deploy did not take effect, and no answer means the
+          # new build did not come up. Both fail. build.sha tells the two builds
+          # apart directly (#122); without it, a deploy that left the previous
+          # artifact serving would pass. A null value means a response from a build
+          # that predates the block.
+          deadline=$(( $(date +%s) + 600 ))
+          attempt=0
           running_sha=""
           shacl_complete=""
-          for attempt in $(seq 1 12); do
+          while :; do
+            attempt=$((attempt + 1))
             body=$(curl -s -m 10 https://acc.backend.linkeddata.open-regels.nl/v1/health || true)
             running_sha=$(printf '%s' "$body" | jq -r '.build.sha' 2>/dev/null || true)
             shacl_complete=$(printf '%s' "$body" | jq -r '.shacl.complete' 2>/dev/null || true)
             [ "$running_sha" = "$EXPECTED_SHA" ] && [ "$shacl_complete" = "true" ] && break
-            echo "Attempt $attempt/12: build.sha is ${running_sha:-unreadable}, shacl.complete is ${shacl_complete:-unreadable}"
-            [ "$attempt" -lt 12 ] && sleep 15
+            if [ -z "$running_sha" ]; then
+              state="no readable answer, restart in progress"
+            elif [ "$running_sha" = "$EXPECTED_SHA" ]; then
+              state="the new build answers, SHACL shapes still loading"
+            else
+              state="the previous build ($running_sha) still answers"
+            fi
+            remaining=$(( deadline - $(date +%s) ))
+            echo "Attempt $attempt, ${remaining}s left: $state; shacl.complete is ${shacl_complete:-unreadable}"
+            [ "$remaining" -le 0 ] && break
+            sleep 15
           done
 
           if [ "$running_sha" = "$EXPECTED_SHA" ]; then
             echo "✅ Running build is $EXPECTED_SHA"
+          elif [ -z "$running_sha" ]; then
+            echo "❌ No readable answer from /v1/health after ten minutes, expected $EXPECTED_SHA: the new build did not come up"
+            checks_failed=1
           else
-            echo "❌ Running build is ${running_sha:-unreadable}, expected $EXPECTED_SHA: the deploy did not take effect"
+            echo "❌ Running build is $running_sha after ten minutes, expected $EXPECTED_SHA: the deploy did not take effect"
             curl -s https://acc.backend.linkeddata.open-regels.nl/v1/health | jq '.build' || true
             checks_failed=1
           fi
@@ -527,6 +562,14 @@ jobs:
             echo "❌ One or more deploy checks failed -- see the ❌ lines above."
             exit 1
           fi
+
+      # The backend keeps acceptance's engine in step with e2e-fixtures/ and
+      # reports it on /v1/health. Fail the deploy unless that build says in-sync.
+      - name: E2E fixtures in step
+        if: github.event_name != 'pull_request'
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/wait-for-fixtures.mjs https://acc.backend.linkeddata.open-regels.nl/v1/health "$EXPECTED_SHA"
 
       - name: Deployment success
         if: success() && github.event_name != 'pull_request'

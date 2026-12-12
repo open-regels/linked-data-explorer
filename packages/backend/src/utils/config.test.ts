@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import fs from 'fs';
+import path from 'path';
 // config.ts reads process.env at import time and validates on load, so every
 // case re-imports it in an isolated registry with a patched environment.
 //
@@ -444,5 +446,44 @@ describe('DSO map batch', () => {
 
   test.each(['0', '-1', 'many'])('a concurrency of %s falls back to 2', (value) => {
     expect(loadConfig({ DSO_MAP_CONCURRENCY: value }).dsoMap.concurrency).toBe(2);
+  });
+});
+
+describe('e2e-fixtures sync on ACC', () => {
+  test('E2E_FIXTURES_SYNC names the engine; unset, it is empty', () => {
+    expect(loadConfig({ E2E_FIXTURES_SYNC: '' }).e2eFixtures.syncEngine).toBe('');
+    expect(
+      loadConfig({ E2E_FIXTURES_SYNC: 'https://operaton.open-regels.nl/engine-rest' }).e2eFixtures
+        .syncEngine
+    ).toBe('https://operaton.open-regels.nl/engine-rest');
+  });
+
+  test('E2E_FIXTURES_ROOT overrides where the fixtures are read', () => {
+    expect(loadConfig({ E2E_FIXTURES_ROOT: '/srv/fixtures' }).e2eFixtures.root).toBe(
+      '/srv/fixtures'
+    );
+  });
+
+  test('without E2E_FIXTURES_ROOT a checkout reads the repository root e2e-fixtures', () => {
+    // packages/backend/e2e-fixtures exists only in the deploy package; pinned
+    // absent so the case does not depend on the checkout.
+    const spy = jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+    try {
+      expect(loadConfig({ E2E_FIXTURES_ROOT: '' }).e2eFixtures.root).toBe(
+        path.resolve(__dirname, '../../../../e2e-fixtures')
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('a deploy package reads <package root>/e2e-fixtures', () => {
+    const packageFixtures = path.resolve(__dirname, '../../e2e-fixtures');
+    const spy = jest.spyOn(fs, 'existsSync').mockImplementation((p) => p === packageFixtures);
+    try {
+      expect(loadConfig({ E2E_FIXTURES_ROOT: '' }).e2eFixtures.root).toBe(packageFixtures);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

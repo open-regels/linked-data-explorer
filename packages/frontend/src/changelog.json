@@ -2,6 +2,201 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.3",
+      "status": "Released",
+      "date": "12 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "eabbc41",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The release instructions explain the DSO map's version",
+          "details": [
+            "bump-release said the DSO map site is never version-bumped, while its footer shows one. Both are true: its own package.json stays at 0.0.0, but vite.config.ts reads the root package.json, so dso.open-regels.nl shows the LDE release. The root package.json is in both its deploy workflows' path filters, so the release commit and the promotion redeploy it and its footer follows. The instructions now say so."
+          ]
+        },
+        {
+          "sha": "8132405",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "Repository links point at open-regels",
+          "details": [
+            "The repository moved from sgort/linked-data-explorer to open-regels/linked-data-explorer on 12 December 2026. package.json's repository.url, which goes into the release SBOM, now names the new home, as do the issue links in the OpenAPI description and the problem-details code, and the criteria link the lockfile review posts on dependency pull requests. Links in history (older SBOMs, plans, the changelog) are left as they were; GitHub redirects them."
+          ]
+        },
+        {
+          "sha": "422e69c",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "Deploys wait up to ten minutes for the new backend",
+          "details": [
+            "On the v2026.11.3 promotion the old build answered for 40 seconds and the app was then silent for about three and a half minutes. The build check gave up after 12 attempts, just before the new build answered; because the backend job failed, the frontend was skipped and production was left half-promoted.",
+            "Both backend workflows now poll /v1/health against a ten-minute deadline and log whether they are waiting on a restart (no readable answer) or on the previous build. At the deadline the previous build.sha fails as \"the deploy did not take effect\" and no answer as \"the new build did not come up\". The health check before it gets the same ten minutes (#357)."
+          ]
+        },
+        {
+          "sha": "e00728a",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The Modeler's properties panel is English throughout",
+          "details": [
+            "The phase editor was English, while the phase marker card and the form card were Dutch: \"Start van fase\", \"(erft over)\", \"Stel eerst fasen in op het proces\", \"latest (standaard)\", and the explanation and status lines around them. They are now English. Phase labels such as \"Fase 2\" stay as RBA's stepper shows them (#300)."
+          ]
+        },
+        {
+          "sha": "6260190",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "A refused save no longer stays in the local cache",
+          "details": [
+            "A process is written to localStorage before it is posted. When the backend refused it with 409 PROCESS_ID_TAKEN, for example after renaming its id onto one that is taken, the refused version stayed cached until the next reload. The previous cached copy is now put back in its place, or a process that was not cached before is dropped again (#300)."
+          ]
+        },
+        {
+          "sha": "184026c",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Exhausting the JWKS lookups refuses the token instead of reporting an outage",
+          "details": [
+            "jwks-rsa allows ten key fetches a minute, and only unknown key ids spend them. Running out answered 503 AUTH_UNAVAILABLE and logged an outage at error level, so requests with made-up key ids could fake one. JwksRateLimitError now refuses the token with 401, and lookups that fail for the token's own reasons are logged at warn with the kid. A failed fetch from Keycloak is still a 503 (#358)."
+          ]
+        },
+        {
+          "sha": "46a4e71",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "A test deploy looks up at most 25 decisions, each once",
+          "details": [
+            "Since #350 an anonymous test deploy takes its rate slot after the key lookup, which made one engine call per decision, sequentially, with no cap and no deduplication. Keys are now looked up once each, and a model with more than 25 decisions is refused with 400 INVALID_INPUT before any engine call; the largest example model has 7. The OpenAPI description says so (#358)."
+          ]
+        },
+        {
+          "sha": "ed92bfc",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "limiter 1.1.5 recorded as MIT",
+          "details": [
+            "The lockfile review flagged limiter 1.1.5, through jwks-rsa, as having no licence. Its package.json uses the deprecated \"licenses\" array, so the registry shows none; the tarball ships LICENSE.txt and its README and repository state MIT. The jwks-rsa register entry now records this (#367)."
+          ]
+        },
+        {
+          "sha": "aa81166",
+          "author": "Steven Gort",
+          "type": "refactor",
+          "subject": "The backend's external task worker is removed",
+          "details": [
+            "It subscribed to rip-edocs-workspace and rip-edocs-document, which no model uses any more. The RONL Business API's worker subscribes to the same topics, so with both polling one Operaton a model that used them again would be handled by whichever locked first. The eDOCS writes belong to the RONL Business API; the eDOCS status route stays (#372)."
+          ]
+        },
+        {
+          "sha": "e8dae23",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Uitvoeren PSU sits in the Projectleider lane",
+          "details": [
+            "v2026.11.4 gave the R2.1 task Uitvoeren PSU the candidate group rip-projectleider but left it in the Deelnemers PSU lane, so the swimlane RBA derives from lanes showed it there. It now sits in the Projectleider lane. The e2e-fixtures copy and the fingerprints are regenerated, and the v2026.11.4 entry now says only the candidate group moved in that release (#372)."
+          ]
+        },
+        {
+          "sha": "42e2d77",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The Modeler knows the linked-document attributes",
+          "details": [
+            "ronl:linkedDocumentRef, ronl:documentFigures, ronl:documentChecklist and ronl:kredietCheck (#362) were not registered. They survived a save as unknown attributes, but nothing pinned that, and a save that dropped them would silently switch off RBA's completion check for the model. They are now registered on user tasks, and a test round-trips the RIP R2.1-R2.4 models to check every one survives (#372)."
+          ]
+        },
+        {
+          "sha": "e9942ed",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lint-staged to ^17.6.3",
+          "details": ["A development dependency, for the commit hook only (#416)."]
+        },
+        {
+          "sha": "f2187ac",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update frontend development dependencies",
+          "details": [
+            "@types/node 22.20.7, @types/react 19.3.3, autoprefixer 10.7.1 and postcss 8.5.34: build and type tooling only (#413)."
+          ]
+        },
+        {
+          "sha": "7f71e0e",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update eslint to ^10.16.0 (DSO map site)",
+          "details": ["A development dependency, for linting only (#415)."]
+        },
+        {
+          "sha": "5970282",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Final review fixes for the ACC e2e-fixtures sync",
+          "details": [
+            "The ACC deploy check now fails when the sync is off, so a lost E2E_FIXTURES_SYNC cannot let the engine drift silently. The check for missing decisions no longer sends keyIn, which Operaton's /decision-definition ignores, and filters on the client instead. Engine error texts in problem lines are cut to 300 characters. e2e-fixtures/README.md, the rollout doc and .env.example are updated (#414)."
+          ]
+        },
+        {
+          "sha": "f5902ca",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "ACC deploys ship e2e-fixtures and wait until the engine is in step",
+          "details": [
+            "The ACC deploy package now carries e2e-fixtures/. A new step, \"E2E fixtures in step\", polls /v1/health until the deployed build reports the sync in step, and fails the run when it reports failed or does not settle within five minutes. Bundles in e2e-fixtures/ now reach ACC's engine on every ACC backend deploy; other bundles remain a manual deploy from the Modeler (#414)."
+          ]
+        },
+        {
+          "sha": "ff8c4e7",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "/v1/health reports the e2e-fixtures sync",
+          "details": [
+            "The health response carries e2eFixtures: state, checkedAt, deployed and problems, described by the new E2eFixturesStatus schema. It is off everywhere except ACC and never changes the health status (#414)."
+          ]
+        },
+        {
+          "sha": "ec10017",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "ACC's engine is kept in step with e2e-fixtures",
+          "details": [
+            "With E2E_FIXTURES_SYNC set to the same engine as OPERATON_BASE_URL, the backend checks e2e-fixtures/ against Operaton at start-up and every 15 minutes, and deploys what is out of step: decision units first, then process units, one at a time. Processes must have their latest version from the sync's own deployment; decisions are deployed only when the fixture changed or a key is missing; the external zorgtoeslag decision is only checked (#414)."
+          ]
+        },
+        {
+          "sha": "7c3ca10",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Engine reads for deployment names and untenanted decisions",
+          "details": [
+            "latestProcessDeploymentName, hasDeploymentNamed and missingUntenantedDecisions let the e2e-fixtures sync tell whether each fixture unit is already deployed (#414)."
+          ]
+        },
+        {
+          "sha": "62a2aac",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "e2e-fixtures are read into fingerprinted deploy units",
+          "details": [
+            "loadFixtureUnits turns e2e-fixtures/ into decision units, process units carrying the payload the Modeler sends, and the external decision keys. Each unit is named e2e-fixtures:<unit>:<sha12>, from a SHA-256 over its files (line endings normalised), the sync version and the derived board owner. An entry that cannot be built comes back with a problem instead of stopping the others (#414)."
+          ]
+        },
+        {
+          "sha": "8b815d4",
+          "author": "Steven Gort",
+          "type": "refactor",
+          "subject": "Route and sync share one process-bundle deploy",
+          "details": [
+            "POST /process/deploy now calls deployProcessBundle, which deploys to Operaton and records the bundle; validation, the target check, error handling and the response stay in the route. The e2e-fixtures sync deploys through the same function (#414)."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.2",
       "status": "Released",
       "date": "8 dec 2026",
@@ -416,7 +611,7 @@
           "type": "feat",
           "subject": "RIP R2.1–R2.4: B and B+ documents as linked refs",
           "details": [
-            "Documents that stay in eDOCS are no longer modelled as generated documents. Four user-task attributes describe them instead: ronl:linkedDocumentRef, ronl:documentFigures, ronl:documentChecklist and ronl:kredietCheck. R2.1 links the PSU-presentatie on Uitvoeren PSU, which moves to rip-projectleider; R2.2's Ontwerptoelichting, Bevindingenformulier and Hoeveelheidsbepaling become linked refs and lose their templates.",
+            "Documents that stay in eDOCS are no longer modelled as generated documents. Four user-task attributes describe them instead: ronl:linkedDocumentRef, ronl:documentFigures, ronl:documentChecklist and ronl:kredietCheck. R2.1 links the PSU-presentatie on Uitvoeren PSU, whose candidate group moves to rip-projectleider (its lane stayed Deelnemers PSU until #372); R2.2's Ontwerptoelichting, Bevindingenformulier and Hoeveelheidsbepaling become linked refs and lose their templates.",
             "R2.3: Projectraming VO is B+ on both raming tasks, a new task Opstellen SSK-raming, an optional inkoopplan on Bepalen inkoopstrategie and a kredietcheck on Controleren Projectraming VO. R2.4: Projectraming DO is B+ with its kredietcheck, ILS is linked, and a new task Samenstellen Verzamelmap V&G. Forms drop the fields the linked-document block now owns; fingerprints and e2e fixtures are regenerated."
           ]
         }

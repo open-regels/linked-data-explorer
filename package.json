@@ -1,6 +1,6 @@
 {
   "name": "linked-data-explorer-monorepo",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "private": true,
   "description": "Monorepo for Linked Data Explorer - RONL DMN Orchestration Platform",
   "workspaces": [
@@ -23,7 +23,7 @@
     "check-supply-chain": "node scripts/check-supply-chain.mjs",
     "sbom": "node scripts/write-sbom.mjs",
     "sbom:check": "node scripts/write-sbom.mjs --check",
-    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs",
+    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs && node scripts/wait-for-fixtures.test.mjs",
     "check-mirror": "bash scripts/check-mirror.sh",
     "check-rip-bpmn": "node scripts/check-rip-bpmn-copies.mjs",
     "e2e:deploy-fixtures": "node scripts/deploy-e2e-fixtures.mjs",
@@ -36,7 +36,7 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2"
+    "lint-staged": "^17.6.3"
   },
   "lint-staged": {
     "packages/frontend/**/*.{js,jsx,ts,tsx,json,css,md}": [
@@ -55,7 +55,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sgort/linked-data-explorer.git"
+    "url": "https://github.com/open-regels/linked-data-explorer.git"
   },
   "author": "Regels Overheid",
   "license": "EUPL-1.2",

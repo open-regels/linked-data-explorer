@@ -206,8 +206,13 @@ Map touched top-level dirs to a scope:
   package has no `package.json` and is never version-bumped; if a release
   touches only ropa-site, there is nothing to bump here (its own
   path-filtered workflow deploys it independently of any release cut).
-- `packages/dso-map-site/**` is the same: it has a `package.json`, but stays at
-  `0.0.0` and is never version-bumped.
+- `packages/dso-map-site/**` does not affect it either. Its `package.json`
+  stays at `0.0.0` and is never bumped, but the site does show a version: its
+  `vite.config.ts` reads the **root** `package.json`, so the footer of
+  dso.open-regels.nl shows the LDE release. Both its deploy workflows include
+  the root `package.json` in their path filters, so the bump commit redeploys
+  it on ACC and the promotion redeploys it in production, and its footer moves
+  to the new version with them. There is nothing to do for it here.
 
 If the declared `scope` doesn't cover what changed, **stop and warn** the
 user with the specifics and ask how to proceed — same split-entry

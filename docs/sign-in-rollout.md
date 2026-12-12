@@ -60,6 +60,12 @@ serve on `http://localhost:3000` (one at a time; ttl-editor uses `strictPort`).
    - the settings take effect with the new backend in step 5. The old backend
      ignores them, so setting them first is harmless.
 
+   `E2E_FIXTURES_SYNC` is one more setting on this App Service, ACC only: the same
+   engine URL as `OPERATON_BASE_URL`. With it, a bundle in `e2e-fixtures/`
+   reaches ACC's engine automatically after each ACC backend deploy; other
+   bundles are a manual deploy in the LDE Modeler. Without it the deploy's
+   "E2E fixtures in step" check fails.
+
 4. **e2e secrets.** `LDE_E2E_CLIENT_SECRET` and the `lde-e2e` password go where
    the e2e runs read them (`KEYCLOAK_URL`, `LDE_E2E_USERNAME`,
    `LDE_E2E_PASSWORD`, `LDE_E2E_CLIENT_SECRET` for the LDE fixtures deploy;

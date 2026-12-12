@@ -921,3 +921,78 @@ describe('TestOnly support (#163)', () => {
     expect(client.delete.mock.calls[0][1]).toEqual({ params: { cascade: true } });
   });
 });
+
+describe('ACC e2e-fixtures sync reads', () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
+
+  test('latestProcessDeploymentName reads the latest definition, then its deployment', async () => {
+    mockGet
+      .mockResolvedValueOnce({ data: [{ id: 'p:1:x', deploymentId: 'dep-9' }] })
+      .mockResolvedValueOnce({ data: { id: 'dep-9', name: 'e2e-fixtures:P:abc' } });
+
+    const name = await new OperatonService().latestProcessDeploymentName('P', 'TestOnly');
+
+    expect(mockGet.mock.calls[0][0]).toBe('/process-definition');
+    expect(mockGet.mock.calls[0][1]).toEqual({
+      params: { key: 'P', tenantIdIn: 'TestOnly', latestVersion: true },
+    });
+    expect(mockGet.mock.calls[1][0]).toBe('/deployment/dep-9');
+    expect(name).toBe('e2e-fixtures:P:abc');
+  });
+
+  test('latestProcessDeploymentName is null when there is no definition', async () => {
+    mockGet.mockResolvedValueOnce({ data: [] });
+
+    expect(await new OperatonService().latestProcessDeploymentName('P', 'TestOnly')).toBeNull();
+    expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+
+  test('latestProcessDeploymentName is null when the definition has no deploymentId', async () => {
+    mockGet.mockResolvedValueOnce({ data: [{ id: 'p:1:x' }] });
+
+    expect(await new OperatonService().latestProcessDeploymentName('P', 'TestOnly')).toBeNull();
+    expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+
+  test('hasDeploymentNamed is true when a deployment has that name', async () => {
+    mockGet.mockResolvedValueOnce({ data: [{ id: 'd1', name: 'n' }] });
+
+    expect(await new OperatonService().hasDeploymentNamed('n')).toBe(true);
+    expect(mockGet.mock.calls[0][0]).toBe('/deployment');
+    expect(mockGet.mock.calls[0][1]).toEqual({ params: { name: 'n' } });
+  });
+
+  test('hasDeploymentNamed is false for an empty list', async () => {
+    mockGet.mockResolvedValueOnce({ data: [] });
+
+    expect(await new OperatonService().hasDeploymentNamed('n')).toBe(false);
+  });
+
+  test('missingUntenantedDecisions returns the keys with no untenanted row', async () => {
+    mockGet.mockResolvedValueOnce({ data: [{ id: 'a', key: 'K1' }] });
+
+    const missing = await new OperatonService().missingUntenantedDecisions(['K1', 'K2']);
+
+    expect(mockGet.mock.calls[0][0]).toBe('/decision-definition');
+    expect(mockGet.mock.calls[0][1]).toEqual({
+      params: { withoutTenantId: true, latestVersion: true },
+    });
+    expect(missing).toEqual(['K2']);
+  });
+
+  test('missingUntenantedDecisions does not call the engine for no keys', async () => {
+    expect(await new OperatonService().missingUntenantedDecisions([])).toEqual([]);
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  test('an engine error propagates', async () => {
+    mockGet.mockRejectedValue(new Error('ECONNREFUSED'));
+    const svc = new OperatonService();
+
+    await expect(svc.latestProcessDeploymentName('P', 'T')).rejects.toThrow('ECONNREFUSED');
+    await expect(svc.hasDeploymentNamed('n')).rejects.toThrow('ECONNREFUSED');
+    await expect(svc.missingUntenantedDecisions(['K'])).rejects.toThrow('ECONNREFUSED');
+  });
+});
