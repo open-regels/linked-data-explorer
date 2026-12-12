@@ -74,7 +74,7 @@
         "releasePolicy": { "holds": true },
         "footprint": {
           "holds": true,
-          "why": "No install script and 6 packages only it brings, but one of them, limiter 1.1.5, has no licence recorded (#367), and 3.2.2 pulls @types/jsonwebtoken in as a runtime dependency."
+          "why": "No install script and 6 packages only it brings, but one of them, limiter 1.1.5, has no licence in the registry: its package.json uses the deprecated \"licenses\" array. The tarball ships LICENSE.txt and its README states MIT, as does the repository, jhurliman/node-rate-limiter (checked 12 December 2026, #367). And 3.2.2 pulls @types/jsonwebtoken in as a runtime dependency."
         },
         "needed": {
           "holds": false,
