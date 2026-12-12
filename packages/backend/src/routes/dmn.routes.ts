@@ -18,6 +18,7 @@ import {
   clientAddress,
   extractDecisionKeys,
   findBlockingKey,
+  MAX_TEST_DEPLOY_DECISIONS,
   takeRateSlot,
 } from '../services/testDeploy.service';
 
@@ -429,6 +430,15 @@ router.post('/deploy', optionalAuthor, async (req: Request, res: Response) => {
         status: 400,
         code: 'INVALID_INPUT',
         detail: 'No decision found in the DMN model.',
+      });
+      return;
+    }
+    // One engine call per key follows, before a rate slot is taken (#358).
+    if (keys.length > MAX_TEST_DEPLOY_DECISIONS) {
+      sendProblem(res, req, {
+        status: 400,
+        code: 'INVALID_INPUT',
+        detail: `A test deploy holds at most ${MAX_TEST_DEPLOY_DECISIONS} decisions; this model has ${keys.length}. Sign in to deploy it.`,
       });
       return;
     }

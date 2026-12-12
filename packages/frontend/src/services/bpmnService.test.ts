@@ -165,6 +165,35 @@ describe('BpmnService.saveProcessDetailed (#171)', () => {
     expect(await BpmnService.saveProcess(process())).toBe(false);
   });
 
+  // The cache is written before the POST. A refused version left there stayed
+  // ahead of the server until the next hydrate replaced it (#300).
+  test('a refused save puts the previously cached version back (#300)', async () => {
+    localStorage.setItem(
+      'linkedDataExplorer_bpmnProcesses',
+      JSON.stringify([process({ bpmnProcessId: 'MijnProces', xml: '<before/>' })])
+    );
+    server.use(http.post('*/v1/assets/bpmn', () => HttpResponse.json(taken, { status: 409 })));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await BpmnService.saveProcessDetailed(
+      process({ bpmnProcessId: 'AwbShellProcess', xml: '<renamed/>' })
+    );
+
+    expect(BpmnService.getProcess('p1')).toMatchObject({
+      bpmnProcessId: 'MijnProces',
+      xml: '<before/>',
+    });
+  });
+
+  test('a refused save of a process not cached before leaves no copy behind (#300)', async () => {
+    server.use(http.post('*/v1/assets/bpmn', () => HttpResponse.json(taken, { status: 409 })));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await BpmnService.saveProcessDetailed(process({ id: 'new-import' }));
+
+    expect(BpmnService.getProcess('new-import')).toBeNull();
+  });
+
   test('treats any other 409 as an ordinary failure, without a conflict', async () => {
     server.use(
       http.post('*/v1/assets/bpmn', () => HttpResponse.json({ code: 'OTHER' }, { status: 409 }))

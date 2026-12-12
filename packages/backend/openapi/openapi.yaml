@@ -3105,7 +3105,7 @@ paths:
         '400':
           description: >-
             `xml` or `deploymentName` is missing or blank, or a test deploy's
-            model holds no decision (code INVALID_INPUT), or the request body was not valid JSON (code
+            model holds no decision or more than 25 (code INVALID_INPUT), or the request body was not valid JSON (code
             MALFORMED_BODY; #143).
           content:
             application/problem+json:

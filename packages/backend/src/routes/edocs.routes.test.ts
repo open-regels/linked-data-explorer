@@ -105,7 +105,8 @@ describe('GET /v1/edocs/status', () => {
 });
 
 // #163: the write routes and the workspace listing were removed. No client
-// called them: the external-task worker uses edocsService directly.
+// called them. The eDOCS writes belong to the RONL Business API's external-task
+// worker (#372).
 describe('removed eDOCS routes', () => {
   test.each([
     ['post', '/v1/edocs/workspaces/ensure'],

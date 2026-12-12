@@ -17,7 +17,8 @@ interface PhaseMarkerSelectorProps {
 /**
  * Which phase a node starts, for RBA's caseworker stepper (#242). Mirrors
  * DocumentTemplateSelector: rendered into the properties panel below the
- * other selectors. "(erft over)" removes the marker, so the node inherits.
+ * other selectors. "(inherits)" removes the marker, so the node inherits.
+ * The panel speaks English (#300); phase labels stay as RBA shows them.
  */
 const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
   element,
@@ -32,7 +33,7 @@ const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
 
   const box = (children: React.ReactNode) => (
     <div className="p-3 bg-white border-t border-slate-200">
-      <label className="block text-xs font-medium text-slate-700 mb-2">Start van fase</label>
+      <label className="block text-xs font-medium text-slate-700 mb-2">Starts phase</label>
       {children}
     </div>
   );
@@ -40,8 +41,7 @@ const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
   if (!readByRba) {
     return box(
       <div className="text-xs text-slate-500">
-        RBA leest alleen het eerste proces van deze samenwerking; fasen van deze pool tellen niet
-        mee.
+        RBA reads only the first process of this collaboration; phases in this pool do not count.
       </div>
     );
   }
@@ -49,13 +49,13 @@ const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
     return box(
       <div className="text-xs text-slate-500">
         {element.parent?.type === 'bpmn:SubProcess'
-          ? 'Dit element telt niet mee voor de fasen: RBA telt alleen elementen direct in het proces.'
-          : 'RBA telt dit soort element niet mee voor de fasen, en een fase erft er niet doorheen. Kies een specifiek taaktype (bijvoorbeeld een gebruikerstaak) om het mee te laten tellen.'}
+          ? 'This element does not count for phases: RBA counts only elements directly in the process.'
+          : 'RBA does not count this kind of element for phases, and a phase does not inherit through it. Choose a specific task type (for example a user task) to make it count.'}
       </div>
     );
   }
   if (!set) {
-    return box(<div className="text-xs text-slate-500">Stel eerst fasen in op het proces</div>);
+    return box(<div className="text-xs text-slate-500">Declare phases on the process first</div>);
   }
 
   const attr = scheme === 'declared' ? 'ronl:phase' : 'ronl:awbPhase';
@@ -64,12 +64,10 @@ const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
 
   const status = (() => {
     if (current !== '') return null;
-    if (!assignment) return 'Geen fase: ligt vóór de eerste fasemarkering';
+    if (!assignment) return 'No phase: before the first phase marker';
     const phase = set.phases.find((p) => p.code === assignment.code);
-    const label = phaseCodeLabel(set, assignment.code);
-    // Declared labels read mid-sentence ("Erft fase 2 …"); Awb labels are names ("Erft Archiefwet …").
-    const ref = scheme === 'declared' ? label.charAt(0).toLowerCase() + label.slice(1) : label;
-    return `Erft ${ref} (${phase?.name ?? assignment.code}) over`;
+    // The label as RBA's stepper shows it: "Fase 2", or an Awb name such as "Archiefwet".
+    return `Inherits ${phaseCodeLabel(set, assignment.code)} (${phase?.name ?? assignment.code})`;
   })();
 
   const choose = (code: string) =>
@@ -88,7 +86,7 @@ const PhaseMarkerSelector: React.FC<PhaseMarkerSelectorProps> = ({
         onChange={(e) => choose(e.target.value)}
         className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white"
       >
-        <option value="">(erft over)</option>
+        <option value="">(inherits)</option>
         {set.phases.map((p) => (
           <option key={p.code} value={p.code}>
             {`${phaseCodeLabel(set, p.code)} · ${p.name}`}

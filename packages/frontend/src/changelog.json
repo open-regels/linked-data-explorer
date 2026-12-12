@@ -416,7 +416,7 @@
           "type": "feat",
           "subject": "RIP R2.1–R2.4: B and B+ documents as linked refs",
           "details": [
-            "Documents that stay in eDOCS are no longer modelled as generated documents. Four user-task attributes describe them instead: ronl:linkedDocumentRef, ronl:documentFigures, ronl:documentChecklist and ronl:kredietCheck. R2.1 links the PSU-presentatie on Uitvoeren PSU, which moves to rip-projectleider; R2.2's Ontwerptoelichting, Bevindingenformulier and Hoeveelheidsbepaling become linked refs and lose their templates.",
+            "Documents that stay in eDOCS are no longer modelled as generated documents. Four user-task attributes describe them instead: ronl:linkedDocumentRef, ronl:documentFigures, ronl:documentChecklist and ronl:kredietCheck. R2.1 links the PSU-presentatie on Uitvoeren PSU, whose candidate group moves to rip-projectleider (its lane stayed Deelnemers PSU until #372); R2.2's Ontwerptoelichting, Bevindingenformulier and Hoeveelheidsbepaling become linked refs and lose their templates.",
             "R2.3: Projectraming VO is B+ on both raming tasks, a new task Opstellen SSK-raming, an optional inkoopplan on Bepalen inkoopstrategie and a kredietcheck on Controleren Projectraming VO. R2.4: Projectraming DO is B+ with its kredietcheck, ILS is linked, and a new task Samenstellen Verzamelmap V&G. Forms drop the fields the linked-document block now owns; fingerprints and e2e fixtures are regenerated."
           ]
         }
