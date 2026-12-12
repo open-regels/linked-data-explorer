@@ -95,7 +95,7 @@ const FormTemplateSelector: React.FC<FormTemplateSelectorProps> = ({
             <div className="text-slate-500 mb-1">{selectedForm.description}</div>
           )}
           <div className="text-slate-500 font-mono text-[10px]">
-            formRef: {selectedId} · binding: {binding ?? 'latest (standaard)'}
+            formRef: {selectedId} · binding: {binding ?? 'latest (default)'}
           </div>
         </div>
       )}

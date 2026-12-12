@@ -27,21 +27,21 @@ function setup(el: ReturnType<typeof element>, v: PhaseView, intent?: 'declared'
 describe('PhaseMarkerSelector', () => {
   test('without a scheme it asks to set phases on the process first', () => {
     setup(element(), view({}));
-    expect(screen.getByText('Stel eerst fasen in op het proces')).toBeTruthy();
+    expect(screen.getByText('Declare phases on the process first')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   // Review focus 4
   test('a node inside an embedded subprocess is not counted by RBA', () => {
     setup(element({}, 'bpmn:SubProcess'), view({ scheme: 'declared', set: declared }));
-    expect(screen.getByText(/telt niet mee/)).toBeTruthy();
+    expect(screen.getByText(/does not count for phases/)).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
-  test('offers "(erft over)" and the declared phases, labelled as RBA labels them', () => {
+  test('offers "(inherits)" and the declared phases, labelled as RBA labels them', () => {
     setup(element(), view({ scheme: 'declared', set: declared }));
     const options = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(options).toEqual(['(erft over)', 'Fase 1 · Intake', 'Fase 2 · Toetsing']);
+    expect(options).toEqual(['(inherits)', 'Fase 1 · Intake', 'Fase 2 · Toetsing']);
   });
 
   test('picking a declared phase writes ronl:phase', async () => {
@@ -53,7 +53,7 @@ describe('PhaseMarkerSelector', () => {
     ]);
   });
 
-  test('"(erft over)" removes the marker', async () => {
+  test('"(inherits)" removes the marker', async () => {
     const el = element({ 'ronl:phase': 'intake' });
     const { lastUpdates } = setup(el, view({ scheme: 'declared', set: declared }));
     await userEvent.selectOptions(screen.getByRole('combobox'), '');
@@ -79,7 +79,7 @@ describe('PhaseMarkerSelector', () => {
         byNode: new Map([['T', { code: 'toetsing', inherited: true }]]),
       })
     );
-    expect(screen.getByText('Erft fase 2 (Toetsing) over')).toBeTruthy();
+    expect(screen.getByText('Inherits Fase 2 (Toetsing)')).toBeTruthy();
   });
 
   test('says when a node lies before the first marker', () => {
@@ -91,7 +91,7 @@ describe('PhaseMarkerSelector', () => {
         byNode: new Map([['X', { code: 'intake', inherited: false }]]),
       })
     );
-    expect(screen.getByText('Geen fase: ligt vóór de eerste fasemarkering')).toBeTruthy();
+    expect(screen.getByText('No phase: before the first phase marker')).toBeTruthy();
   });
 
   test('uses the Awb label for an inherited Awb phase', () => {
@@ -103,7 +103,7 @@ describe('PhaseMarkerSelector', () => {
         byNode: new Map([['T', { code: 'archivering', inherited: true }]]),
       })
     );
-    expect(screen.getByText('Erft Archiefwet (Archivering) over')).toBeTruthy();
+    expect(screen.getByText('Inherits Archiefwet (Archivering)')).toBeTruthy();
   });
 
   test('shows no status line for a node that carries its own marker', () => {
@@ -115,7 +115,7 @@ describe('PhaseMarkerSelector', () => {
         byNode: new Map([['T', { code: 'intake', inherited: false }]]),
       })
     );
-    expect(screen.queryByText(/Erft|Geen fase/)).toBeNull();
+    expect(screen.queryByText(/Inherits|No phase/)).toBeNull();
   });
 });
 
@@ -130,14 +130,14 @@ describe('PhaseMarkerSelector — elements RBA does not read', () => {
         readByRba={false}
       />
     );
-    expect(screen.getByText(/RBA leest alleen het eerste proces/)).toBeTruthy();
+    expect(screen.getByText(/RBA reads only the first process/)).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   test('a plain task, which RBA does not count, says so and why inheritance stops there', () => {
     const task = { ...element(), type: 'bpmn:Task' };
     setup(task, view({ scheme: 'declared', set: declared }));
-    expect(screen.getByText(/telt dit soort element niet mee/)).toBeTruthy();
+    expect(screen.getByText(/RBA does not count this kind of element/)).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 });

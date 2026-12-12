@@ -83,7 +83,7 @@ describe('FormTemplateSelector', () => {
     );
 
     expect(
-      await screen.findByText('formRef: form-schema-1 · binding: latest (standaard)')
+      await screen.findByText('formRef: form-schema-1 · binding: latest (default)')
     ).toBeTruthy();
   });
 
