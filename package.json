@@ -55,7 +55,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sgort/linked-data-explorer.git"
+    "url": "https://github.com/open-regels/linked-data-explorer.git"
   },
   "author": "Regels Overheid",
   "license": "EUPL-1.2",

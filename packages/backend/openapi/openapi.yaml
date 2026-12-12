@@ -29,14 +29,14 @@ info:
     body through unchanged (or answers `OperatonProxyError` when Operaton
     could not be reached at all), and `GET /health`'s 503 body is the health
     document itself, not a problem response, because the document *is* the
-    explanation. https://github.com/sgort/linked-data-explorer/issues/131.
+    explanation. https://github.com/open-regels/linked-data-explorer/issues/131.
 
     The body parser runs ahead of every route, for every method, not only
     the ones below that document a request body: a malformed body answers
     400 (code `MALFORMED_BODY`) and one over 10 MB answers 413 (code
     `PAYLOAD_TOO_LARGE`) even on a `GET` or `DELETE` that sends one, though
     that is outside the operation's own contract and so is not documented
-    per operation below. https://github.com/sgort/linked-data-explorer/issues/143.
+    per operation below. https://github.com/open-regels/linked-data-explorer/issues/143.
   contact:
     name: Steven Gort
     email: steven.gort@ictu.nl
@@ -6087,7 +6087,7 @@ components:
         itself -- both documented at their own operation. `code` is kept as
         an extension member alongside the RFC's own fields: the
         machine-readable identifier existing callers already branch on.
-        https://github.com/sgort/linked-data-explorer/issues/131.
+        https://github.com/open-regels/linked-data-explorer/issues/131.
       required: [status, title, detail]
       properties:
         type:
