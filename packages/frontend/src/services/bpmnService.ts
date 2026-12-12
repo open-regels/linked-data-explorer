@@ -47,6 +47,7 @@ export class BpmnService {
   static async saveProcessDetailed(process: BpmnProcess): Promise<SaveOutcome> {
     const processes = this.getProcesses();
     const idx = processes.findIndex((p) => p.id === process.id);
+    const previous = idx >= 0 ? processes[idx] : null;
     if (idx >= 0) processes[idx] = process;
     else processes.push(process);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(processes));
@@ -94,6 +95,9 @@ export class BpmnService {
         };
         if (problem.code === 'PROCESS_ID_TAKEN' && problem.existing && problem.bpmnProcessId) {
           console.warn('[BpmnService] Save refused, process id in use:', problem.existing);
+          // The cache was written before the POST; the server refused this
+          // version, so the cache must not keep it ahead of the server (#300).
+          this.restoreLocal(process.id, previous);
           return {
             saved: false,
             conflict: {
@@ -115,6 +119,15 @@ export class BpmnService {
       console.warn('[BpmnService] Background save failed:', err);
       return { saved: false };
     }
+  }
+
+  /** Puts back the cached copy a refused save replaced, or drops one it added. */
+  private static restoreLocal(processId: string, previous: BpmnProcess | null): void {
+    const processes = this.getProcesses();
+    const restored = previous
+      ? processes.map((p) => (p.id === processId ? previous : p))
+      : processes.filter((p) => p.id !== processId);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
   }
 
   /**
