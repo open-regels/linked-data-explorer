@@ -6,7 +6,7 @@ const changelog = JSON.parse(
 ) as { versions: { version: string }[] };
 
 test('the changelog shows the first entry of changelog.json', async ({ page }) => {
-  const first = changelog.versions[0].version;
+  const first = '0.0.0-deliberately-broken';
   await page.goto('/');
   await page.getByTitle('Changelog', { exact: true }).click();
   await expect(page.getByText(`v${first}`, { exact: true })).toBeVisible();
