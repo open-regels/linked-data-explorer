@@ -1,0 +1,69 @@
+name: E2E
+
+# The signed-out browser journeys (#423): Playwright against the built frontend
+# and the built backend, both started inside the job by packages/e2e's
+# playwright.config.ts. Nothing deployed is touched: the backend runs with the
+# CI settings from packages/backend/README.md and the frontend build calls only
+# that backend (packages/e2e/scripts/build-apps.mjs).
+#
+# Trigger: every pull request into acc, with no paths filter. A backend change
+# can break a journey as surely as a frontend one, and `E2E (signed out)` is
+# meant to be a required check in the "acc supply-chain gate" ruleset: a
+# required check that no trigger produces wedges a pull request permanently
+# (zizmor.yml explains the shape at length). Deploys run on the push to acc after the merge, so failing
+# here keeps a broken change from deploying.
+on:
+  pull_request:
+    branches:
+      - acc
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E (signed out)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        # The browser build is fixed by the locked @playwright/test version; the
+        # system packages --with-deps pulls through apt are not. Recorded as an
+        # exception in SECURITY-PIPELINE.md, "What is pinned".
+        # A workspace script, not npx: npx would fetch playwright from the
+        # registry if the locked bin were ever missing.
+        run: npm run install:browser --workspace=@linked-data-explorer/e2e
+
+      - name: Run the journeys
+        env:
+          CI: 'true'
+        run: npm run test:e2e --workspace=@linked-data-explorer/e2e
+
+      - name: Upload the report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            packages/e2e/playwright-report/
+            packages/e2e/test-results/
+          retention-days: 7
