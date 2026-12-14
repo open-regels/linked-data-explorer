@@ -399,6 +399,120 @@
       },
       "outcome": "keep",
       "status": "assessed"
+    },
+    {
+      "name": "@playwright/test",
+      "manifest": "packages/e2e",
+      "field": "devDependencies",
+      "added": {
+        "date": "2026-12-14",
+        "issue": 423
+      },
+      "assessed": {
+        "date": "2026-12-14",
+        "version": "1.65.1"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Microsoft, with five npm maintainers including its release accounts."
+        },
+        "licence": {
+          "holds": true,
+          "why": "Apache-2.0."
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with release notes; 1.65.1 carries npm provenance (SLSA v1). Each version pins its own browser builds."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "It brings playwright and playwright-core, and downloads Chromium and its system packages at install time in CI (npm run install:browser, playwright install --with-deps chromium); recorded in SECURITY-PIPELINE.md as an exception. Development only: nothing reaches a deployed build."
+        },
+        "needed": {
+          "holds": true,
+          "why": "It runs the browser journeys against the built frontend and backend (#423); no tool in the repository drives a browser."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "typescript",
+      "manifest": "packages/e2e",
+      "field": "devDependencies",
+      "added": {
+        "date": "2026-12-14",
+        "issue": 423
+      },
+      "assessed": {
+        "date": "2026-12-14",
+        "version": "5.9.3"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": false,
+          "why": "It does not follow semver: a minor may add type errors, so it is pinned to the minor with a tilde, as in the frontend. 5.9.3 has no npm provenance."
+        },
+        "footprint": {
+          "holds": true
+        },
+        "needed": {
+          "holds": true,
+          "why": "The journeys and the Playwright config are TypeScript; this type-checks them (npm run typecheck). Same pin as the other workspaces."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "prettier",
+      "manifest": "packages/e2e",
+      "field": "devDependencies",
+      "added": {
+        "date": "2026-12-14",
+        "issue": 423
+      },
+      "assessed": {
+        "date": "2026-12-14",
+        "version": "3.10.1"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true
+        },
+        "maintainers": {
+          "holds": true
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semver with a changelog per release; formatting may change in a minor, which check-format then reports. 3.10.1 has no npm provenance."
+        },
+        "footprint": {
+          "holds": true
+        },
+        "needed": {
+          "holds": true,
+          "why": "It formats the workspace with the repository settings, and CI fails on a difference (check-format)."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
     }
   ],
   "cooldownOverrides": [
