@@ -471,14 +471,18 @@ here is enforced by being written down. It is written down because otherwise the
 only account of what gates `acc` and `main` lives in a settings page nobody reads
 until something is already stuck.
 
-| Ruleset                 | Id         | Ref               | Required checks                                                                                                                          | Merge methods |
-| ----------------------- | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` | merge only    |
-| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                          | merge only    |
+| Ruleset                 | Id         | Ref               | Required checks                                                                                                                                              | Merge methods |
+| ----------------------- | ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review`, `E2E (signed out)` | merge only    |
+| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                                              | merge only    |
 
 `audit` is `zizmor.yml`; `scan` is `semgrep.yml`, added to both on 2026-09-11.
 Both workflows trigger on `pull_request` with no branch or path filter, which is
 what makes them safe to require: neither can go missing on any base.
+
+`E2E (signed out)` is `e2e.yml` (#423), added to the `acc` ruleset on
+2026-12-14 after its first run on pull request #429; it triggers on every pull
+request into `acc` with no paths filter, so it cannot go missing there.
 
 The build checks on `acc` make a red build or test run block a merge — a
 dependency pull request above all. Three were added for #119: the jobs of

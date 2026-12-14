@@ -8,7 +8,7 @@ name: E2E
 #
 # Trigger: every pull request into acc, with no paths filter. A backend change
 # can break a journey as surely as a frontend one, and `E2E (signed out)` is
-# meant to be a required check in the "acc supply-chain gate" ruleset: a
+# a required check in the "acc supply-chain gate" ruleset: a
 # required check that no trigger produces wedges a pull request permanently
 # (zizmor.yml explains the shape at length). Deploys run on the push to acc after the merge, so failing
 # here keeps a broken change from deploying.
