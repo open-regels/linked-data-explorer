@@ -10,7 +10,7 @@ import { startDsoMapTimer } from './services/dsoMap.timer';
 import { startFixtureSync } from './services/e2eFixtures.sync';
 import { startTestDeployCleanup } from './services/testDeploy.service';
 import { publishConfigProblem } from './services/triplydb.service';
-import { migrate } from './db/migrate';
+import { migrateOrExit } from './db/migrateOrExit';
 import { rootHandler } from './utils/rootViews';
 
 const app: Express = express();
@@ -64,7 +64,7 @@ app.use(errorHandler);
 
 // Start server
 const startServer = async () => {
-  await migrate();
+  await migrateOrExit();
   const port = config.port;
   const host = config.host;
 
