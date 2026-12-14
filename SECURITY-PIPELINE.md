@@ -22,8 +22,8 @@ release cannot reach this repository merely by being published.
 
 ## What is pinned
 
-Every action reference in every workflow in `.github/workflows/` (fifteen on
-3 December 2026) is a 40-character commit hash with
+Every action reference in every workflow in `.github/workflows/` (sixteen on
+14 December 2026) is a 40-character commit hash with
 its human-readable version in a trailing comment. The comment is not decoration:
 a digest nobody can read is a pin nobody will maintain, and Renovate moves the
 two together.
@@ -37,9 +37,9 @@ two together.
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
 | `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1` | v0.9.2           |
 
-`zizmor 1.29.0` reports **0 findings** across all fifteen workflows (offline, as
+`zizmor 1.29.0` reports **0 findings** across all sixteen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
-3 December 2026).
+14 December 2026).
 
 **Tools pinned outside `uses:`.** Three tools are pinned by a version argument or
 input rather than by a `uses:` digest. None appears in the table above, which
@@ -224,6 +224,17 @@ Renovate's `github-actions` manager reads a versioned `runs-on` label as a
 do for `ubuntu-latest`. So a newer Ubuntu release should arrive as a Renovate
 update rather than by hand. Confirm on the Dependency Dashboard (#36) that
 `ubuntu-24.04` is listed before relying on that.
+
+### 7. Chromium and its system packages in `e2e.yml`
+
+The signed-out journeys (#423) run in a browser that `playwright install
+--with-deps chromium` (the workspace's `install:browser` script) downloads in the job. The browser build is fixed by the
+locked `@playwright/test` version: each Playwright release names the exact
+Chromium build it drives and fetches that one, so a lockfile change is the only
+way it moves. The system libraries `--with-deps` installs through `apt` are not
+pinned: they are whatever Ubuntu 24.04's archive serves that day, like the
+runner image above. They run only inside the test job, which has
+`contents: read` and no secrets, and nothing they touch is deployed.
 
 ## Dependency audit, daily
 
@@ -460,14 +471,18 @@ here is enforced by being written down. It is written down because otherwise the
 only account of what gates `acc` and `main` lives in a settings page nobody reads
 until something is already stuck.
 
-| Ruleset                 | Id         | Ref               | Required checks                                                                                                                          | Merge methods |
-| ----------------------- | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` | merge only    |
-| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                          | merge only    |
+| Ruleset                 | Id         | Ref               | Required checks                                                                                                                                              | Merge methods |
+| ----------------------- | ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review`, `E2E (signed out)` | merge only    |
+| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                                              | merge only    |
 
 `audit` is `zizmor.yml`; `scan` is `semgrep.yml`, added to both on 2026-09-11.
 Both workflows trigger on `pull_request` with no branch or path filter, which is
 what makes them safe to require: neither can go missing on any base.
+
+`E2E (signed out)` is `e2e.yml` (#423), added to the `acc` ruleset on
+2026-12-14 after its first run on pull request #429; it triggers on every pull
+request into `acc` with no paths filter, so it cannot go missing there.
 
 The build checks on `acc` make a red build or test run block a merge — a
 dependency pull request above all. Three were added for #119: the jobs of

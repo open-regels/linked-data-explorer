@@ -44,6 +44,7 @@
       "eslint --config packages/frontend/eslint.config.js --fix"
     ],
     "packages/dso-map-site/**/*.{js,ts,json,css,html,md}": "prettier --write",
+    "packages/e2e/**/*.{ts,mjs,json,md}": "prettier --write",
     "packages/backend/src/**/*.ts": [
       "prettier --write",
       "eslint --config packages/backend/eslint.config.js --fix"

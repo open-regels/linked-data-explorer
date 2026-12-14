@@ -1,0 +1,25 @@
+{
+  "$comment": "Pinned copies the journeys upload. Each was checked against the backend's own validation services on 14 December 2026; re-check when a source changes.",
+  "fixtures": [
+    {
+      "file": "valid.dmn",
+      "source": "examples/organizations/flevoland/replacement-tree-decision.dmn",
+      "shows": "Valid: no errors or warnings (one EXEC-001 info about the CPRMV namespace)."
+    },
+    {
+      "file": "invalid-hit-policy.dmn",
+      "source": "valid.dmn, with hitPolicy=\"FIRST\" changed to hitPolicy=\"SOMETIMES\"",
+      "shows": "Invalid: one error, BIZ-001 in the Business Rules layer."
+    },
+    {
+      "file": "conforming.ttl",
+      "source": "packages/backend/tests/fixtures/shacl/cpsv-ap-conformant.ttl",
+      "shows": "Valid in file mode: no issues in any shape layer."
+    },
+    {
+      "file": "non-conforming.ttl",
+      "source": "packages/backend/tests/fixtures/shacl/org-collision-fail.ttl",
+      "shows": "Invalid in file mode: among others, the RONL Custom rule that a public organisation has at most one foaf:homepage."
+    }
+  ]
+}
