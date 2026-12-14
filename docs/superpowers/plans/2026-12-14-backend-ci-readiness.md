@@ -41,9 +41,9 @@
 **Interfaces:**
 - Produces: `GET /v1/health/ready` → 200, `application/json`, header `API-Version`, body `{ status: 'ready', version: string, build: <the same shape as Health.build> }`. Used by #423 and #425 as the CI wait target.
 
-- [ ] **Step 1: Contract.** Add operation `getReadiness` (tag `Health & monitoring`, summary "Readiness: the backend serves requests") under `/health/ready`, only a `200` response with the `ApiVersion` header and schema `Ready`. Description: answers 200 once the process listens, which is after database migrations; makes no outbound call; for CI and container readiness probes; `/health` reports the dependencies. Schema `Ready`: `required: [status, version, build]`, `status` an enum with the single value `ready`, `version` a string, `build` the same schema `Health.build` uses (reuse by `$ref` if it has one, otherwise extract one and point both at it). Add an example. Run `npm run lint:openapi` in `packages/backend`: no errors.
+- [x] **Step 1: Contract.** Add operation `getReadiness` (tag `Health & monitoring`, summary "Readiness: the backend serves requests") under `/health/ready`, only a `200` response with the `ApiVersion` header and schema `Ready`. Description: answers 200 once the process listens, which is after database migrations; makes no outbound call; for CI and container readiness probes; `/health` reports the dependencies. Schema `Ready`: `required: [status, version, build]`, `status` an enum with the single value `ready`, `version` a string, `build` the same schema `Health.build` uses (reuse by `$ref` if it has one, otherwise extract one and point both at it). Add an example. Run `npm run lint:openapi` in `packages/backend`: no errors.
 
-- [ ] **Step 2: Write the failing tests** in `health.routes.test.ts`, reusing its mocks and `makeApp()`:
+- [x] **Step 2: Write the failing tests** in `health.routes.test.ts`, reusing its mocks and `makeApp()`:
 
 ```ts
 describe('GET /v1/health/ready', () => {
@@ -64,11 +64,11 @@ describe('GET /v1/health/ready', () => {
 
 And in the deprecated-mount test: `GET /api/health/ready` answers 200 and carries the same deprecation headers that test already asserts for `GET /api/health`.
 
-- [ ] **Step 3: Run them to verify they fail.** Run: `npx jest src/routes/health.routes.test.ts` in `packages/backend`. Expected: the new cases fail with 404; the existing ones pass.
+- [x] **Step 3: Run them to verify they fail.** Run: `npx jest src/routes/health.routes.test.ts` in `packages/backend`. Expected: the new cases fail with 404; the existing ones pass.
 
-- [ ] **Step 4: Implement** `router.get('/ready', …)` in `health.routes.ts`, registered before `router.get('/')`: sets `API-Version`, answers `{ status: 'ready', version: packageJson.version, build: getBuildInfo() }`. Run the whole backend suite: `npm test` in `packages/backend`. Expected: all pass, the coverage floor holds, the existing `/v1/health` cases are unchanged.
+- [x] **Step 4: Implement** `router.get('/ready', …)` in `health.routes.ts`, registered before `router.get('/')`: sets `API-Version`, answers `{ status: 'ready', version: packageJson.version, build: getBuildInfo() }`. Run the whole backend suite: `npm test` in `packages/backend`. Expected: all pass, the coverage floor holds, the existing `/v1/health` cases are unchanged.
 
-- [ ] **Step 5: Commit** (ask the owner first): `feat(backend): add GET /v1/health/ready for CI readiness (#422)`.
+- [x] **Step 5: Commit** (ask the owner first): `feat(backend): add GET /v1/health/ready for CI readiness (#422)`.
 
 ### Task 2: `migrateOrExit()` at start-up
 
@@ -80,19 +80,19 @@ And in the deprecated-mount test: `GET /api/health/ready` answers 200 and carrie
 **Interfaces:**
 - Produces: `export async function migrateOrExit(run: () => Promise<void> = migrate, exit: (code: number) => never | void = process.exit): Promise<void>`. On success it returns. On a rejection it logs once with `logger.error('[DB] Database migrations failed; stopping', { error: <reason> })` and calls `exit(1)`. The reason is the error's message (or `String(value)` for a non-`Error`), with `config.database.url` replaced by `[DATABASE_URL]` wherever it occurs.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `returns without exiting when the migrations succeed`: `run` resolves; `exit` not called; `logger.error` not called.
   - `exits 1 and logs the reason when the migrations fail`: `run` rejects with `new Error('connect ECONNREFUSED 127.0.0.1:5432')`; `exit` called once with `1`; `logger.error` called once, its payload's `error` contains `ECONNREFUSED`.
   - `never logs the connection string`: with `config.database.url` set to `postgresql://u:secret@db:5432/lde` (mock `../utils/config`), `run` rejects with an error whose message contains that URL; the logged payload, stringified, contains neither `secret` nor the URL, and does contain `[DATABASE_URL]`.
   - `handles a rejection that is not an Error`: `run` rejects with the string `'boom'`; `exit(1)`; the logged `error` is `'boom'`.
 
-- [ ] **Step 2: Run them to verify they fail.** Run: `npx jest src/db/migrateOrExit.test.ts`. Expected: fail, module not found.
+- [x] **Step 2: Run them to verify they fail.** Run: `npx jest src/db/migrateOrExit.test.ts`. Expected: fail, module not found.
 
-- [ ] **Step 3: Implement** `migrateOrExit` as in the Interfaces block, and use it in `startServer()`. The `listen()` call stays after it.
+- [x] **Step 3: Implement** `migrateOrExit` as in the Interfaces block, and use it in `startServer()`. The `listen()` call stays after it.
 
-- [ ] **Step 4: Run the backend suite.** Run: `npm test` in `packages/backend`. Expected: all pass, coverage floor holds for `migrateOrExit.ts`.
+- [x] **Step 4: Run the backend suite.** Run: `npm test` in `packages/backend`. Expected: all pass, coverage floor holds for `migrateOrExit.ts`.
 
-- [ ] **Step 5: Commit** (ask the owner first): `fix(backend): exit with a reason when the migrations fail at start-up (#422)`.
+- [x] **Step 5: Commit** (ask the owner first): `fix(backend): exit with a reason when the migrations fail at start-up (#422)`.
 
 ### Task 3: The minimal CI environment, documented and checked
 
@@ -100,7 +100,7 @@ And in the deprecated-mount test: `GET /api/health/ready` answers 200 and carrie
 - Modify: `packages/backend/README.md` (new section "Running in CI")
 - Modify: `packages/backend/.env.example` (a comment block "Minimal CI environment" near the top)
 
-- [ ] **Step 1: Verify each setting against `src/utils/config.ts`** and the routes that read it, and write down the exact value for a CI start of the built backend (`npm start` in `packages/backend` after `npm run build`):
+- [x] **Step 1: Verify each setting against `src/utils/config.ts`** and the routes that read it, and write down the exact value for a CI start of the built backend (`npm start` in `packages/backend` after `npm run build`):
   - `NODE_ENV` and `DEPLOYMENT_ENV`: a tier that is neither ACC nor PROD (so `operaton.username`, `operaton.password` and `auth.keycloakUrl` are not required); check `formatDeploymentEnv` and the `TEST_DEPLOY_ENABLED` tier check in `dmn.routes.ts` agree with the value chosen.
   - `OPERATON_BASE_URL=http://localhost:8081/engine-rest`; `OPERATON_USERNAME`/`OPERATON_PASSWORD` unset (engine with auth off).
   - `TRIPLYDB_ENDPOINT`: any URL; say that TriplyDB views and `/v1/health` will report it down.
@@ -109,8 +109,8 @@ And in the deprecated-mount test: `GET /api/health/ready` answers 200 and carrie
   - `HOST=127.0.0.1` (or `0.0.0.0` when reached from a container) and `PORT=3001`.
   - `DATABASE_URL`: unset unless PostgreSQL runs; set and unreachable means exit 1 (Task 2).
   - `KEYCLOAK_URL`: unset until #424.
-- [ ] **Step 2: Write the README section** with those settings as a copyable block, the wait target (`GET /v1/health/ready`, and that CI waits on Operaton separately), and that `/v1/health` answers 503 without TriplyDB by design. Add the same block, commented out, to `.env.example`. Link #422, #423 and #425.
-- [ ] **Step 3: Run every backend check.** In `packages/backend`: `npm run lint`, `npm run lint:openapi`, `npm run typecheck`, `npm test`, `npm run build`. Expected: all pass. Report the test count.
-- [ ] **Step 4: Commit** (ask the owner first): `docs(backend): document the minimal CI environment (#422)`.
+- [x] **Step 2: Write the README section** with those settings as a copyable block, the wait target (`GET /v1/health/ready`, and that CI waits on Operaton separately), and that `/v1/health` answers 503 without TriplyDB by design. Add the same block, commented out, to `.env.example`. Link #422, #423 and #425.
+- [x] **Step 3: Run every backend check.** In `packages/backend`: `npm run lint`, `npm run lint:openapi`, `npm run typecheck`, `npm test`, `npm run build`. Expected: all pass. Report the test count.
+- [x] **Step 4: Commit** (ask the owner first): `docs(backend): document the minimal CI environment (#422)`.
 - [ ] **Step 5: Owner's acceptance check.** Hand the owner the exact commands: build, then start with the documented environment and only an Operaton container; `curl -i localhost:3001/v1/health/ready` gives 200 while `curl -i localhost:3001/v1/health` gives 503; with `DATABASE_URL=postgresql://x:y@127.0.0.1:1/none` the process exits with code 1 and logs `[DB] Database migrations failed; stopping` without the URL. Wait for the owner's result.
 - [ ] **Step 6: After the owner's go-ahead,** push `feat/422-ci-readiness` and open the pull request into `acc` (`Closes #422`); the owner merges.
