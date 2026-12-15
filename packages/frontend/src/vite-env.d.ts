@@ -16,3 +16,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The settings config.js sets before the app starts; see src/config.ts. */
+interface Window {
+  __LDE_CONFIG__?: Readonly<import('./config').LdeConfig>;
+}
