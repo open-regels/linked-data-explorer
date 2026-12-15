@@ -1,8 +1,9 @@
+import { getConfig } from '../config';
 import { FormSchema } from '../types';
 import { authHeaders, getAuthState } from './auth';
 
 const STORAGE_KEY = 'linkedDataExplorer_formSchemas';
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 export class FormService {
   static getForms(): FormSchema[] {
@@ -37,7 +38,7 @@ export class FormService {
             this.markLocalOnly(form.id);
             return;
           }
-          const res = await fetch(`${API_BASE}/v1/assets/forms`, {
+          const res = await fetch(`${apiBase()}/v1/assets/forms`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...headers },
             body: JSON.stringify({ ...rest, schema_version: 1 }),
@@ -70,7 +71,7 @@ export class FormService {
 
     void (async () => {
       try {
-        await fetch(`${API_BASE}/v1/assets/forms/${formId}`, {
+        await fetch(`${apiBase()}/v1/assets/forms/${formId}`, {
           method: 'DELETE',
           headers: await authHeaders(),
         });
@@ -86,7 +87,7 @@ export class FormService {
 
   static async hydrateFromServer(): Promise<FormSchema[]> {
     try {
-      const res = await fetch(`${API_BASE}/v1/assets/forms`);
+      const res = await fetch(`${apiBase()}/v1/assets/forms`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { data } = (await res.json()) as { data: FormSchema[] };
       const local = this.getForms();

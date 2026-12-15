@@ -2,6 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { provideConfigWithoutDom } from '../test/runtimeConfig';
+
+// The module reads the backend URL from the settings on every call.
+provideConfigWithoutDom();
+
 const server = setupServer();
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

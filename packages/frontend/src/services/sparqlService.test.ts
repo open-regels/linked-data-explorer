@@ -1,15 +1,33 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { ConfigMissingError } from '../config';
 import { executeSparqlQuery } from './sparqlService';
 
+// This file runs in the node environment, where there is no window and
+// test/setup.ts sets no settings: each test gets a window holding only the
+// global config.js would set.
+const SETTINGS = {
+  backendUrl: 'https://backend.example.com',
+  keycloakUrl: 'https://keycloak.example.com',
+  keycloakRealm: 'ronl',
+  keycloakClientId: 'linked-data-explorer',
+  cpsvEditorUrl: 'https://cpsv-editor.example.com',
+};
+
+function configure(settings: Record<string, string>) {
+  vi.stubGlobal('window', { __LDE_CONFIG__: settings });
+}
+
+beforeEach(() => {
+  configure(SETTINGS);
+});
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('executeSparqlQuery — via the backend', () => {
   test('posts to the backend triplydb query route with the endpoint and query', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     let requestUrl: string | undefined;
     let requestInit: RequestInit | undefined;
     global.fetch = vi.fn().mockImplementation((url, init) => {
@@ -37,24 +55,19 @@ describe('executeSparqlQuery — via the backend', () => {
     expect(result).toEqual({ head: { vars: ['s'] }, results: { bindings: [] } });
   });
 
-  test('falls back to localhost:3001 when VITE_API_BASE_URL is not set', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', '');
-    let requestUrl: string | undefined;
-    global.fetch = vi.fn().mockImplementation((url) => {
-      requestUrl = String(url);
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({ success: true, results: { bindings: [] } }),
-      });
-    });
+  test('an unset backendUrl is an error, and nothing is fetched', async () => {
+    configure({ ...SETTINGS, backendUrl: '' });
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock;
 
-    await executeSparqlQuery('https://example.com/sparql', 'SELECT * WHERE {}');
+    const failure = executeSparqlQuery('https://example.com/sparql', 'SELECT * WHERE {}');
 
-    expect(requestUrl).toBe('http://localhost:3001/v1/triplydb/query');
+    await expect(failure).rejects.toThrow(ConfigMissingError);
+    await expect(failure).rejects.toThrow('Missing configuration: backendUrl');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test('never calls the endpoint directly or the allorigins proxy', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ success: true, results: { bindings: [] } }),
@@ -70,7 +83,6 @@ describe('executeSparqlQuery — via the backend', () => {
   });
 
   test('throws with the backend problem detail on a non-OK response (e.g. a refused endpoint)', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
@@ -90,7 +102,6 @@ describe('executeSparqlQuery — via the backend', () => {
   });
 
   test('falls back to a generic message when the error body has no detail', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 500,
@@ -103,7 +114,6 @@ describe('executeSparqlQuery — via the backend', () => {
   });
 
   test('falls back to the generic message on a non-OK response with a non-JSON body (e.g. a 502 from an intermediary)', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 502,
@@ -118,7 +128,6 @@ describe('executeSparqlQuery — via the backend', () => {
   });
 
   test('rethrows a network-level failure (no problem body to read)', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'https://backend.example.com');
     global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
 
     await expect(

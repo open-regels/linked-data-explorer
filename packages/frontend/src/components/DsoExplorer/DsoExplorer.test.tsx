@@ -379,6 +379,39 @@ describe('DsoExplorer — Activities tab', () => {
     expect(screen.getByText('Publish via CPSV Editor')).toBeTruthy();
   });
 
+  test('"Publish via CPSV Editor" links to the editor in the settings, one slash before the query', async () => {
+    getActiviteiten.mockResolvedValue({
+      items: [{ urn: 'a1', omschrijving: 'Kapvergunning' }],
+      page: { number: 1, size: 10 },
+      hasNext: false,
+    });
+    getActiviteitDetail.mockResolvedValue({
+      urn: 'a1',
+      omschrijving: 'Kapvergunning',
+      verfijnbaar: true,
+      regelBeheerObjecten: [{ typering: 'conclusie', functioneleStructuurRef: 'fs-1' }],
+    });
+    fetchToepasbareRegels.mockResolvedValue({
+      items: [{ identifier: 42, sttrVersie: 1 }],
+    });
+    searchBegrippen.mockResolvedValue(emptyResult());
+    const configured = window.__LDE_CONFIG__;
+    window.__LDE_CONFIG__ = { ...configured!, cpsvEditorUrl: 'https://cpsv.example.com/' };
+    try {
+      render(<DsoExplorer />);
+      await screen.findByPlaceholderText('Search concepts…');
+      await userEvent.click(screen.getByRole('button', { name: /Activities/ }));
+      await userEvent.click(await screen.findByText('Kapvergunning'));
+
+      const publish = await screen.findByRole('link', { name: /Publish via CPSV Editor/ });
+      expect(publish.getAttribute('href')).toMatch(
+        /^https:\/\/cpsv\.example\.com\/\?dsoImport=dmn&dmnId=42&/
+      );
+    } finally {
+      window.__LDE_CONFIG__ = configured;
+    }
+  });
+
   test('an "indieningsvereisten" rule\'s "Import into LDE" saves a form and flips to "Imported"', async () => {
     getActiviteiten.mockResolvedValue({
       items: [{ urn: 'a1', omschrijving: 'Kapvergunning' }],

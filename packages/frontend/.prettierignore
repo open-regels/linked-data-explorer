@@ -22,3 +22,7 @@ yarn.lock
 # Misc
 .DS_Store
 *.log
+
+# Byte copy of ttl-editor's shared generator (see scripts/runtime-config.fingerprint.json).
+# It must stay identical to the original, so it is never reformatted here.
+scripts/runtime-config.mjs

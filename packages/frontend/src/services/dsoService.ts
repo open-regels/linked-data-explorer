@@ -1,6 +1,8 @@
 // packages/frontend/src/services/dsoService.ts
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+import { getConfig } from '../config';
+
+const apiBase = () => getConfig().backendUrl;
 
 export interface DsoBegrip {
   uri: string;
@@ -81,7 +83,7 @@ export interface ActiviteitenResult {
 export type DsoEnv = 'pre' | 'prod';
 
 async function get<T>(path: string, env: DsoEnv = 'pre'): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${apiBase()}${path}`, {
     headers: { 'X-Dso-Env': env },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -113,7 +115,7 @@ export async function getActiviteitenByOin(
   env: DsoEnv = 'pre',
   datum?: string
 ): Promise<ActiviteitenResult> {
-  const res = await fetch(`${API_BASE}/v1/dso/activiteiten/oin`, {
+  const res = await fetch(`${apiBase()}/v1/dso/activiteiten/oin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Dso-Env': env },
     body: JSON.stringify({ oin, datum }),
@@ -134,7 +136,7 @@ export async function zoekActiviteiten(
   },
   env: DsoEnv = 'pre'
 ): Promise<ActiviteitenResult> {
-  const res = await fetch(`${API_BASE}/v1/dso/activiteiten/zoek`, {
+  const res = await fetch(`${apiBase()}/v1/dso/activiteiten/zoek`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Dso-Env': env },
     body: JSON.stringify(opts),
@@ -187,7 +189,7 @@ export async function zoekWerkzaamheden(
   page = 1,
   env: DsoEnv = 'pre'
 ): Promise<WerkzaamhedenZoekResult> {
-  const res = await fetch(`${API_BASE}/v1/dso/werkzaamheden/zoek`, {
+  const res = await fetch(`${apiBase()}/v1/dso/werkzaamheden/zoek`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Dso-Env': env },
     body: JSON.stringify({ zoekterm: zoekterm.trim() || undefined, page, pageSize: 20 }),
@@ -210,7 +212,7 @@ export async function suggereerWerkzaamheden(
   zoekterm: string,
   env: DsoEnv = 'pre'
 ): Promise<string[]> {
-  const res = await fetch(`${API_BASE}/v1/dso/werkzaamheden/suggereer`, {
+  const res = await fetch(`${apiBase()}/v1/dso/werkzaamheden/suggereer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Dso-Env': env },
     body: JSON.stringify({ zoekterm }),
@@ -226,7 +228,7 @@ export async function getWerkzaamheidDetail(
   urn: string,
   env: DsoEnv = 'pre'
 ): Promise<DsoWerkzaamheidVersie[]> {
-  const res = await fetch(`${API_BASE}/v1/dso/werkzaamheden/${encodeURIComponent(urn)}`, {
+  const res = await fetch(`${apiBase()}/v1/dso/werkzaamheden/${encodeURIComponent(urn)}`, {
     headers: { 'X-Dso-Env': env },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -309,12 +311,12 @@ export async function fetchToepasbareRegels(
 
 /** Returns a URL to download the raw STTR XML for a given toepasbare-regel identifier. */
 export function sttrDownloadUrl(identifier: number, env: DsoEnv): string {
-  return `${API_BASE}/v1/dso/toepasbare-regels/${identifier}/sttr${env === 'prod' ? '?env=prod' : ''}`;
+  return `${apiBase()}/v1/dso/toepasbare-regels/${identifier}/sttr${env === 'prod' ? '?env=prod' : ''}`;
 }
 
 /** Returns a URL to download the extracted DMN for a given toepasbare-regel identifier. */
 export function dmnDownloadUrl(identifier: number, env: DsoEnv): string {
-  return `${API_BASE}/v1/dso/toepasbare-regels/${identifier}/dmn${env === 'prod' ? '?env=prod' : ''}`;
+  return `${apiBase()}/v1/dso/toepasbare-regels/${identifier}/dmn${env === 'prod' ? '?env=prod' : ''}`;
 }
 
 export interface FormScaffold {

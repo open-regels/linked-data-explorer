@@ -1,12 +1,13 @@
 import { Loader2, Lock, Save, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { useLockedAction } from '../../hooks/useAuth';
 import { BpmnService } from '../../services/bpmnService';
 import { FormService } from '../../services/formService';
 import { DataCategory, RopaPersonalDataField, RopaRecord } from '../../types/ropa.types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 const DATA_CATEGORIES: DataCategory[] = [
   'identity',
@@ -137,7 +138,7 @@ WHERE {
 }
 ORDER BY ?serviceTitle`;
 
-      const res = await fetch(`${API_BASE}/v1/triplydb/query`, {
+      const res = await fetch(`${apiBase()}/v1/triplydb/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

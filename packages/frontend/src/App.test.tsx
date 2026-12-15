@@ -143,14 +143,20 @@ describe('App — sidebar navigation', () => {
     expect(screen.getByLabelText('SPARQL Query')).toBeTruthy();
   });
 
-  test('the DMN and SHACL validators stay mounted (hidden via CSS) on every other view', () => {
-    render(<App />);
-    expect(
-      screen.getByText('DmnValidator:http://localhost:3001').parentElement?.className
-    ).toContain('hidden');
-    expect(
-      screen.getByText('ShaclValidator:http://localhost:3001').parentElement?.className
-    ).toContain('hidden');
+  test('the DMN and SHACL validators stay mounted (hidden via CSS) on every other view, with the backend from the settings', () => {
+    const configured = window.__LDE_CONFIG__;
+    window.__LDE_CONFIG__ = { ...configured!, backendUrl: 'https://backend.example.com' };
+    try {
+      render(<App />);
+      expect(
+        screen.getByText('DmnValidator:https://backend.example.com').parentElement?.className
+      ).toContain('hidden');
+      expect(
+        screen.getByText('ShaclValidator:https://backend.example.com').parentElement?.className
+      ).toContain('hidden');
+    } finally {
+      window.__LDE_CONFIG__ = configured;
+    }
   });
 });
 

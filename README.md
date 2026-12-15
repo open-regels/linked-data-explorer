@@ -69,6 +69,8 @@ The **CPSV Editor** produces the data — government service definitions and DMN
 | **Branch** | `main` / `acc` | `main` / `acc` |
 | **Platform** | Azure Static Web Apps | Azure App Service (Linux, Node.js 22) |
 
+The frontend reads its backend, Keycloak and CPSV Editor URLs at runtime from `config.js`, which Vite writes from the `.env.<mode>` files: `VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL` and `VITE_CPSV_EDITOR_URL`, plus the optional `VITE_KEYCLOAK_REALM` and `VITE_KEYCLOAK_CLIENT_ID`. There are no localhost fallbacks: a missing setting stops the build or shows a notice in the page. A container sets the same names without the `VITE_` prefix. `VITE_API_BASE_URL` was renamed to `VITE_BACKEND_URL`; Vite refuses to start while the old name is still set.
+
 ---
 
 ## Technology stack

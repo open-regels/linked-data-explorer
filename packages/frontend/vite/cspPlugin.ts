@@ -11,7 +11,7 @@
 // Vite: it reads the resolved outDir from configResolved and writes the file
 // in closeBundle, which only runs for `vite build` (apply: 'build').
 //
-// The backend origin is derived from VITE_API_BASE_URL for the build's mode
+// The backend origin is derived from VITE_BACKEND_URL for the build's mode
 // (vite.config.ts passes it in via loadEnv), not from `import.meta.env`:
 // this file runs in the Vite/Node build process, not in the bundle.
 
@@ -34,7 +34,7 @@ export interface CspConfig {
 export function buildCspConfig(apiBaseUrl: string, keycloakUrl?: string): CspConfig {
   if (!apiBaseUrl) {
     throw new Error(
-      'VITE_API_BASE_URL is required to build the Content-Security-Policy, and was empty.'
+      'VITE_BACKEND_URL is required to build the Content-Security-Policy, and was empty.'
     );
   }
 
@@ -42,7 +42,7 @@ export function buildCspConfig(apiBaseUrl: string, keycloakUrl?: string): CspCon
   try {
     origin = new URL(apiBaseUrl).origin;
   } catch {
-    throw new Error(`VITE_API_BASE_URL is not a valid absolute URL: ${JSON.stringify(apiBaseUrl)}`);
+    throw new Error(`VITE_BACKEND_URL is not a valid absolute URL: ${JSON.stringify(apiBaseUrl)}`);
   }
 
   // #163: keycloak-js talks to the realm (token, refresh) from the page.
@@ -105,7 +105,7 @@ export function buildCspConfig(apiBaseUrl: string, keycloakUrl?: string): CspCon
 
 /**
  * Writes dist/staticwebapp.config.json from `apiBaseUrl` (the build mode's
- * resolved VITE_API_BASE_URL) once the bundle has been written.
+ * resolved VITE_BACKEND_URL) once the bundle has been written.
  *
  * `apiBaseUrl` is read at build-config time (vite.config.ts) rather than
  * inside this plugin, so the same `loadEnv(mode, …)` call vite.config.ts

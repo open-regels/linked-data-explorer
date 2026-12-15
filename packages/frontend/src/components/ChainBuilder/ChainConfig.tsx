@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { useLockedAction } from '../../hooks/useAuth';
 import { authHeaders } from '../../services/auth';
 import { ChainTemplate, templateService } from '../../services/templateService';
@@ -35,7 +36,7 @@ import ExportChain from './ExportChain';
 import InputForm from './InputForm';
 import TestCasePanel from './TestCasePanel';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 interface ChainConfigProps {
   chain: DmnModel[];
@@ -188,7 +189,7 @@ const ChainConfig: React.FC<ChainConfigProps> = ({
       if (templateType === 'drd') {
         console.log('[SaveTemplate] Deploying DRD...');
 
-        const deployResponse = await fetch(`${API_BASE_URL}/api/dmns/drd/deploy`, {
+        const deployResponse = await fetch(`${apiBase()}/api/dmns/drd/deploy`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify({
