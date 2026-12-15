@@ -74,7 +74,12 @@ to Web origins, keeping what is there. Not RBA's
 drop `http://localhost:3000`.
 
 The global setup checks Keycloak before any journey: up, realm `ronl`
-present, and the `lde-e2e` sign-in accepted; each failure names what to set.
+present, the `lde-e2e` sign-in accepted, and `http://localhost:4173` accepted as
+a redirect by the client; each failure names what to fix.
+
+The journeys that sign in keep no trace outside CI: a trace holds what was typed
+and sent, which locally is your real password and tokens. Screenshots of a
+failure are still kept.
 
 The first local run needs the browser: `npm run install:browser -w
 @linked-data-explorer/e2e` (on Windows and macOS it skips the system packages).

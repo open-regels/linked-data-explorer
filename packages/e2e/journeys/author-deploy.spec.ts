@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test';
 import { fixture } from '../support/fixtures';
 import { e2eToken, keycloakCredentials, keycloakUrl } from '../support/keycloak';
 
+// Locally this journey uses the owner's real lde-e2e credentials, and a trace
+// keeps what it typed and sent: none outside CI (support/traces.test.ts).
+test.use({ trace: process.env.CI ? 'retain-on-failure' : 'off' });
+
 // An author's deploy (#424, part 2): signed in as lde-e2e (a token by the
 // password grant, as e2e:deploy-fixtures gets one), a DMN deploys untenanted
 // and evaluates there. Its own key, never the test deploy's: an untenanted

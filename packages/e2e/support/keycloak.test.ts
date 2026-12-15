@@ -9,6 +9,7 @@ import { checkKeycloak, keycloakUrl } from './keycloak.ts';
 const creds = { username: 'lde-e2e', password: 'pw', clientSecret: 'sec' };
 const WELL_KNOWN = '/realms/ronl/.well-known/openid-configuration';
 const TOKEN = '/realms/ronl/protocol/openid-connect/token';
+const AUTH = '/realms/ronl/protocol/openid-connect/auth';
 
 async function withServer(
   answer: (req: IncomingMessage, body: string, res: ServerResponse) => void,
@@ -37,6 +38,7 @@ const keycloak =
   (req: IncomingMessage, _body: string, res: ServerResponse) => {
     if (req.url === WELL_KNOWN) return json(res, 200, { issuer: 'x' });
     if (req.url === TOKEN) return token(res);
+    if (req.url?.startsWith(AUTH)) return res.writeHead(200).end('<form id="kc-form-login">');
     json(res, 404, {});
   };
 
@@ -107,4 +109,27 @@ test('a working sign-in passes, with the password grant on client lde-e2e', asyn
   assert.equal(form.get('client_secret'), 'sec');
   assert.equal(form.get('username'), 'lde-e2e');
   assert.equal(form.get('password'), 'pw');
+});
+
+test('a client that refuses the run app names the one-time edit', async () => {
+  let asked = new URLSearchParams();
+  await withServer(
+    (req, body, res) => {
+      if (req.url?.startsWith(AUTH)) {
+        asked = new URL(req.url, 'http://x').searchParams;
+        return res.writeHead(400).end('<p>Ongeldige parameter</p>');
+      }
+      keycloak((r) => json(r, 200, { access_token: 'tok' }))(req, body, res);
+    },
+    async (url) => {
+      await assert.rejects(checkKeycloak(url, creds), (e: Error) => {
+        assert.match(e.message, /http:\/\/localhost:4173/);
+        assert.match(e.message, /linked-data-explorer/);
+        assert.match(e.message, /README/);
+        return true;
+      });
+    }
+  );
+  assert.equal(asked.get('client_id'), 'linked-data-explorer');
+  assert.equal(asked.get('redirect_uri'), 'http://localhost:4173/');
 });

@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { keycloakCredentials, keycloakUrl } from '../support/keycloak';
 
+// Locally this journey uses the owner's real lde-e2e credentials, and a trace
+// keeps what it typed and sent: none outside CI (support/traces.test.ts).
+test.use({ trace: process.env.CI ? 'retain-on-failure' : 'off' });
+
 // The e2e fixture bundle (e2e-fixtures/, used by RBA's E2E gate) deploys to the
 // run's engine through the run's backend, signed in as lde-e2e (#424, part 2).
 // The script itself refuses an engine that is not on this machine.

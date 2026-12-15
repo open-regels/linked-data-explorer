@@ -74,4 +74,35 @@ export async function checkKeycloak(url: string, creds: KeycloakCredentials): Pr
     );
   }
   await e2eToken(url, creds);
+  await checkAppRedirect(url);
+}
+
+/** The app the run serves; its client must accept it as a sign-in redirect. */
+const APP_ORIGIN = 'http://localhost:4173';
+
+/**
+ * Keycloak refuses an authorization request whose redirect its client does not
+ * list with a 400. Decided by status, not by page text: RBA's login theme
+ * does not show Keycloak's "Invalid parameter: redirect_uri" (as RBA's
+ * scripts/keycloak-restrict-rba-client.sh found), so a journey watching for
+ * that text would only time out.
+ */
+async function checkAppRedirect(url: string): Promise<void> {
+  const query = new URLSearchParams({
+    client_id: 'linked-data-explorer',
+    response_type: 'code',
+    scope: 'openid',
+    redirect_uri: `${APP_ORIGIN}/`,
+  });
+  const res = await fetch(`${url}/realms/${REALM}/protocol/openid-connect/auth?${query}`, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (res.status === 400) {
+    throw new Error(
+      `Keycloak at ${url} refuses ${APP_ORIGIN} as a sign-in redirect for client ` +
+        'linked-data-explorer. Add it once, keeping what is there (packages/e2e/README.md, ' +
+        '"Signing in").'
+    );
+  }
 }

@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { keycloakCredentials } from '../support/keycloak';
 
+// Locally this journey uses the owner's real lde-e2e credentials, and a trace
+// keeps what it typed and sent: none outside CI (support/traces.test.ts).
+test.use({ trace: process.env.CI ? 'retain-on-failure' : 'off' });
+
 // Sign-in through "Medewerker" (#424, part 2), in the popup the app opens.
 // Locally the RBA stack's Keycloak shows its own login theme, which hides the
 // __medewerker__ hint; in CI Keycloak's stock page prefills it as the
@@ -16,15 +20,10 @@ test('signed in through Medewerker, the app shows an author', async ({ page }) =
   ]);
   await popup.waitForLoadState();
 
-  // A client without this run's origin shows Keycloak's error page, not a form.
+  // The global setup has already checked that the client accepts this run's
+  // app as a redirect: RBA's login theme shows no recognisable error text.
   const loginForm = popup.locator('#username');
-  const redirectRefused = popup.getByText('Invalid parameter: redirect_uri');
-  await expect(loginForm.or(redirectRefused)).toBeVisible();
-  expect(
-    await redirectRefused.isVisible(),
-    'Keycloak refused http://localhost:4173 as a redirect: add it to the client ' +
-      'linked-data-explorer (packages/e2e/README.md, "Signing in")'
-  ).toBe(false);
+  await expect(loginForm).toBeVisible();
 
   await loginForm.fill(username);
   await popup.locator('#password').fill(password);
