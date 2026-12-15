@@ -72,10 +72,14 @@ jobs:
 
       - name: Wait for Operaton
         # The service starts with the job but is not ready for a while; give it
-        # at most 120 s. The journeys' own preflight checks it again.
+        # at most 120 s. A deadline, not a count of tries: a port that accepts but
+        # answers slowly makes each try last longer, and the step's own timeout
+        # (kept above 120 s) would otherwise kill it before the error prints.
+        # The journeys' own preflight checks the engine again.
         timeout-minutes: 3
         run: |
-          for i in $(seq 1 60); do
+          end=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$end" ]; do
             if curl -fsS --max-time 2 http://localhost:8081/engine-rest/version; then
               exit 0
             fi

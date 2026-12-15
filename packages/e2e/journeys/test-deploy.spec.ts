@@ -46,6 +46,12 @@ test('signed out, a DMN deploys to TestOnly and evaluates there', async ({ reque
   }
 
   // The test copy does not answer an untenanted evaluate: a published link
-  // can never reach it.
-  expect((await evaluate(18, '')).status()).not.toBe(200);
+  // can never reach it. The exact refusal, not any non-200: an engine or
+  // backend failing at that moment must not count as proof of isolation.
+  // Operaton answers 404 when no untenanted definition has the key.
+  const untenanted = await evaluate(18, '');
+  const refusal = await untenanted.text();
+  expect(untenanted.status(), refusal).toBe(404);
+  expect(JSON.parse(refusal), refusal).toMatchObject({ type: 'RestException' });
+  expect(refusal).toContain(KEY);
 });
