@@ -1,19 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
+import { operatonCredentials, operatonUrl } from './support/operaton.ts';
 
 // The backend as CI starts it (packages/backend/README.md, "Running in CI").
 // The backend's dotenv reads .env from its working directory, so it is started
 // from this folder, which has none: a local packages/backend/.env never reaches
 // the run. Its logs/ folder lands here too, apart from the dev backend's.
+const engineCredentials = operatonCredentials(process.env);
+
 export const BACKEND_ENV: Record<string, string> = {
   DEPLOYMENT_ENV: 'dev',
   HOST: '127.0.0.1',
   PORT: '3101',
-  OPERATON_BASE_URL: 'http://127.0.0.1:9/engine-rest',
+  // The engine: the job's own in CI, ronl-operaton locally (support/operaton.ts).
+  OPERATON_BASE_URL: operatonUrl(process.env),
+  // The anonymous test deploy to TestOnly (#163), which test-deploy.spec.ts proves.
+  TEST_DEPLOY_ENABLED: 'true',
   TRIPLYDB_ENDPOINT: 'https://triplydb.invalid/sparql',
   CORS_ORIGIN: 'http://127.0.0.1:4173',
   DATABASE_URL: '',
-  OPERATON_USERNAME: '',
-  OPERATON_PASSWORD: '',
+  OPERATON_USERNAME: engineCredentials.username,
+  OPERATON_PASSWORD: engineCredentials.password,
   KEYCLOAK_URL: '',
   AUTH_CLIENTS: '',
   E2E_FIXTURES_SYNC: '',
@@ -23,6 +29,8 @@ export const BACKEND_ENV: Record<string, string> = {
 
 export default defineConfig({
   testDir: './journeys',
+  // Stops the run when the engine is down or refuses it (support/operaton.ts).
+  globalSetup: './support/global-setup.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

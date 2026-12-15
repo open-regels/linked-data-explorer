@@ -31,6 +31,19 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    # The job's own engine (#424): the journeys deploy to it and evaluate on it,
+    # never on a shared one (operaton.open-regels.nl, ACC). Host port 8081 is the
+    # harness's default, the same as the RBA stack's ronl-operaton locally.
+    # Authentication is off, Operaton's default: the container lives only for
+    # this job. Same image and digest as ronl-business-api's docker-compose.yml.
+    # The job keeps its name: "E2E (signed out)" is a required check on acc.
+    services:
+      operaton:
+        image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+        ports:
+          - 8081:8080
+        env:
+          JAVA_OPTS: -Doperaton.bpm.run.example.enabled=false
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +58,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Support checks
+        # The harness's engine settings and preflight, without Playwright.
+        run: npm run test:support --workspace=@linked-data-explorer/e2e
+
       - name: Install Chromium
         # The browser build is fixed by the locked @playwright/test version; the
         # system packages --with-deps pulls through apt are not. Recorded as an
@@ -53,9 +70,27 @@ jobs:
         # registry if the locked bin were ever missing.
         run: npm run install:browser --workspace=@linked-data-explorer/e2e
 
+      - name: Wait for Operaton
+        # The service starts with the job but is not ready for a while; give it
+        # at most 120 s. A deadline, not a count of tries: a port that accepts but
+        # answers slowly makes each try last longer, and the step's own timeout
+        # (kept above 120 s) would otherwise kill it before the error prints.
+        # The journeys' own preflight checks the engine again.
+        timeout-minutes: 3
+        run: |
+          end=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$end" ]; do
+            if curl -fsS --max-time 2 http://localhost:8081/engine-rest/version; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Operaton did not answer on :8081 within 120 s"
+          exit 1
+
       - name: Run the journeys
         env:
-          CI: 'true'
+          CI: "true"
         run: npm run test:e2e --workspace=@linked-data-explorer/e2e
 
       - name: Upload the report
