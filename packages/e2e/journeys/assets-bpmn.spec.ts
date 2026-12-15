@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eToken, keycloakCredentials, keycloakUrl } from '../support/keycloak';
+import { keepSelected, openModeler } from '../support/modeler';
 import { signIn } from '../support/sign-in';
 
 // Locally this journey uses the owner's real lde-e2e credentials, and a trace
@@ -17,19 +18,6 @@ async function stored(request: APIRequestContext): Promise<Stored[]> {
   const res = await request.get(`${BACKEND}/v1/assets/bpmn`);
   expect(res.status(), await res.text()).toBe(200);
   return (await res.json()).data as Stored[];
-}
-
-// Opens the Modeler and waits for it to load the library from the backend
-// (BpmnService.hydrateFromServer), so a process created next is not replaced
-// by that load. Signed in, the list holds the library's processes, grouped by
-// organisation; a fresh browser's seeded examples need not be among them.
-async function openModeler(page: Page): Promise<void> {
-  const library = page.waitForResponse(
-    (res) => res.request().method() === 'GET' && res.url() === `${BACKEND}/v1/assets/bpmn`
-  );
-  await page.getByTitle('BPMN Modeler', { exact: true }).click();
-  expect((await library).status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
 }
 
 test('signed in, a process is saved to the shared library, loads and deletes', async ({
@@ -60,6 +48,7 @@ test('signed in, a process is saved to the shared library, loads and deletes', a
     await signIn(page);
     await openModeler(page);
     await page.getByTitle('Create New Process').click();
+    await keepSelected(page, 'New Process');
     // The name is edited in place: a double-click opens its text box.
     await page.getByText('New Process', { exact: true }).first().dblclick();
     const nameBox = page.locator('input[type="text"]:focus');
@@ -99,12 +88,8 @@ test('signed in, a process is saved to the shared library, loads and deletes', a
       await page2.goto('/');
       await signIn(page2);
       await openModeler(page2);
-      // A fresh browser selects its first process once its examples are seeded,
-      // even when another was chosen meanwhile (#428): choose ours until it stays.
-      await expect(async () => {
-        await page2.getByText(name, { exact: true }).click();
-        await expect(page2.getByText(START, { exact: true })).toBeVisible({ timeout: 2_000 });
-      }).toPass({ timeout: 15_000 });
+      await keepSelected(page2, name);
+      await expect(page2.getByText(START, { exact: true })).toBeVisible();
 
       page2.once('dialog', (dialog) => void dialog.accept());
       // The innermost card holding the name: its ancestors match too, and come first.
