@@ -41,13 +41,13 @@ consumer that moves the SHA.
 
 ## Inputs
 
-| Input           | Default                                                             | Meaning                                                                       |
-| --------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `origins`       | `http://localhost:4173,http://localhost:3000,http://localhost:4174` | The app origins Keycloak's public clients accept: `http://host:port`, no path |
-| `postgres`      | `false`                                                             | Start Postgres                                                                |
-| `backend`       | `false`                                                             | Build and start the backend; needs Node 24 on the PATH                        |
-| `backend-port`  | `3001`                                                              | The backend's port                                                            |
-| `operaton-port` | `8081`                                                              | Operaton's host port                                                          |
+| Input           | Default                                                             | Meaning                                                                                                    |
+| --------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `origins`       | `http://localhost:4173,http://localhost:3000,http://localhost:4174` | The app origins Keycloak's public clients accept, and the backend's CORS list: `http://host:port`, no path |
+| `postgres`      | `false`                                                             | Start Postgres                                                                                             |
+| `backend`       | `false`                                                             | Build and start the backend; needs Node 24 on the PATH                                                     |
+| `backend-port`  | `3001`                                                              | The backend's port                                                                                         |
+| `operaton-port` | `8081`                                                              | Operaton's host port                                                                                       |
 
 `postgres` and `backend` take exactly `true` or `false`; anything else is
 refused. Keycloak stays on 8080 (the realm's token issuer is
@@ -65,9 +65,19 @@ throwaway values, CI-only, not secrets. They open nothing outside the job.
 
 ## What it costs
 
-Keycloak's realm import is the slowest part, about a minute. With
-`backend: 'true'`, `npm ci` and the backend build add one to two minutes; they
-run while the containers boot.
+Measured on LDE's own CI (#434): the services alone, 44 s; with
+`backend: 'true'`, 56 s in all. Keycloak's realm import is the slowest part;
+`npm ci` and the backend build run while the containers boot.
+
+## Reaching the backend
+
+The backend listens on `127.0.0.1:<backend-port>` only: a browser, `curl` or
+Node on the runner reaches it at `backend-url`; a consumer's own containers do
+not. Its CORS list is `origins`, so an app served on one of those origins can
+call it directly. It inherits the job's environment apart from the settings
+the action sets, so leave settings such as `KEYCLOAK_REALM` or `LOG_LEVEL` out
+of the job's `env:`. The services take ports 8080 (Keycloak) and 5432
+(Postgres): do not run a service of your own on them.
 
 ## When it fails
 
