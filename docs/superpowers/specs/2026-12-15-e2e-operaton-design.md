@@ -29,7 +29,7 @@ and `login_hint=__medewerker__`) does not hold up the engine.
   authentication off, a bounded wait on `/engine-rest/version` before the
   journeys start.
 - A journey that, signed out, deploys a fixture DMN through
-  `POST /v1/dmns/drd/deploy`, then evaluates it through
+  `POST /v1/dmns/deploy` (body `{ xml, deploymentName, filename }`, no token), then evaluates it through
   `POST /v1/dmns/evaluate/<key>?tenantId=TestOnly` with known inputs, and
   checks the outputs exactly.
 - The harness backend gets `OPERATON_BASE_URL` pointing at that engine and
@@ -43,6 +43,19 @@ A local `npm run test:e2e` uses the owner's local Operaton, the
 once with a message that names the URL and says to start it; nothing is
 skipped. Its test deploys land under `TestOnly` there, which the backend
 removes after 48 hours.
+
+## Engine credentials (owner, 15 December 2026)
+
+The owner's local `ronl-operaton` runs with authentication and authorization
+on (RBA #415). CI's engine runs with authentication off: it is a throwaway
+container that exists only for the job. Locally, the harness takes
+`E2E_OPERATON_USERNAME` and `E2E_OPERATON_PASSWORD` from the shell, never from
+a `.env`, and hands them to the backend as `OPERATON_USERNAME` and
+`OPERATON_PASSWORD`; unset, they stay empty, as today. A 401 from the engine
+fails the run with a message to set them. Accepted cost: CI does not exercise
+the backend's sign-in to Operaton; local runs do. Not chosen: authentication
+on in CI too, with a job step that creates an account, as RBA's
+`operaton-accounts` one-shot does.
 
 ## Constraints
 
