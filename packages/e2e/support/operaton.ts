@@ -1,3 +1,5 @@
+import { localUrl } from './local-url.ts';
+
 /**
  * The engine the harness backend deploys to and evaluates on (#424).
  *
@@ -7,24 +9,10 @@
  * never a test target, so anything else is refused before a server starts.
  */
 const DEFAULT_URL = 'http://localhost:8081/engine-rest';
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The engine's REST base, without a trailing slash; throws when it is not local. */
 export function operatonUrl(env: NodeJS.ProcessEnv): string {
-  const raw = env.E2E_OPERATON_URL?.trim() || DEFAULT_URL;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new Error(`E2E_OPERATON_URL is not a URL: ${raw}`);
-  }
-  if (!LOCAL_HOSTS.has(url.hostname) || url.username || url.password) {
-    throw new Error(
-      `E2E_OPERATON_URL ${raw} is not on this machine. The journeys deploy to the ` +
-        'engine they run against, so only localhost, 127.0.0.1 or [::1] is allowed.'
-    );
-  }
-  return raw.replace(/\/+$/, '');
+  return localUrl('E2E_OPERATON_URL', env.E2E_OPERATON_URL, DEFAULT_URL);
 }
 
 /**

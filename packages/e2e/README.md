@@ -45,6 +45,42 @@ backend removes it after 48 hours, and allows 10 such deploys per hour; each
 run makes one. The checks of these settings run without Playwright:
 `npm run test:support -w @linked-data-explorer/e2e`.
 
+## Signing in (#424)
+
+The journeys sign in at a Keycloak on this machine: in CI the job's own, with
+the realm in `keycloak/ronl-ci-realm.json` (throwaway credentials, CI-only);
+locally the RBA stack's, realm `ronl`, on the same `http://localhost:8080`.
+`E2E_KEYCLOAK_URL` points elsewhere, on this machine only. The app, the
+backend and Keycloak are all on `localhost`: the silent check-sso after the
+popup sign-in needs them on one site.
+
+Locally, give the `lde-e2e` account (it needs the realm role `lde-author`)
+from the shell, never a `.env`:
+
+```bash
+E2E_OPERATON_USERNAME=… E2E_OPERATON_PASSWORD=… \
+E2E_KEYCLOAK_PASSWORD=… E2E_KEYCLOAK_CLIENT_SECRET=… \
+npm run test:e2e -w @linked-data-explorer/e2e
+```
+
+`E2E_KEYCLOAK_USERNAME` defaults to `lde-e2e`. The client secret is client
+`lde-e2e`'s, for the API journeys and `e2e:deploy-fixtures`.
+
+**Once, in the local Keycloak:** the client `linked-data-explorer` must accept
+this run's app. In the admin console, realm `ronl`, add
+`http://localhost:4173/*` to Valid redirect URIs and `http://localhost:4173`
+to Web origins, keeping what is there. Not RBA's
+`scripts/keycloak-add-lde-clients.sh`: it sets exactly one origin and would
+drop `http://localhost:3000`.
+
+The global setup checks Keycloak before any journey: up, realm `ronl`
+present, the `lde-e2e` sign-in accepted, and `http://localhost:4173` accepted as
+a redirect by the client; each failure names what to fix.
+
+The journeys that sign in keep no trace outside CI: a trace holds what was typed
+and sent, which locally is your real password and tokens. Screenshots of a
+failure are still kept.
+
 The first local run needs the browser: `npm run install:browser -w
 @linked-data-explorer/e2e` (on Windows and macOS it skips the system packages).
 

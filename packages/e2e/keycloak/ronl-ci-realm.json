@@ -1,0 +1,74 @@
+{
+  "realm": "ronl",
+  "displayName": "ronl, CI-only: throwaway credentials for the e2e job (packages/e2e). Never import this anywhere else.",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "lde-author", "description": "May change shared state in the Linked Data Explorer" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "linked-data-explorer",
+      "name": "Linked Data Explorer (CI)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4173/*",
+        "http://localhost:3000/*",
+        "http://localhost:4174/*"
+      ],
+      "webOrigins": ["http://localhost:4173", "http://localhost:3000", "http://localhost:4174"],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:4173/*##http://localhost:3000/*##http://localhost:4174/*",
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "ttl-editor",
+      "name": "TTL editor (CI)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4173/*",
+        "http://localhost:3000/*",
+        "http://localhost:4174/*"
+      ],
+      "webOrigins": ["http://localhost:4173", "http://localhost:3000", "http://localhost:4174"],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:4173/*##http://localhost:3000/*##http://localhost:4174/*",
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "lde-e2e",
+      "name": "E2E token client (CI)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "ci-only-lde-e2e-client-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "lde-e2e",
+      "enabled": true,
+      "firstName": "E2E",
+      "lastName": "Author",
+      "email": "lde-e2e@example.invalid",
+      "emailVerified": true,
+      "realmRoles": ["lde-author", "default-roles-ronl"],
+      "credentials": [
+        { "type": "password", "value": "ci-only-lde-e2e-password", "temporary": false }
+      ]
+    }
+  ]
+}

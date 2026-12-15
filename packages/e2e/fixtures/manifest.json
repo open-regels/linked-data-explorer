@@ -25,6 +25,11 @@
       "file": "test-deploy.dmn",
       "source": "written for #424: one decision, E2E_TestDeploy_Check, used nowhere else",
       "shows": "Deploys signed out to TestOnly; leeftijd 17 gives \"minderjarig\", 18 gives \"volwassen\"."
+    },
+    {
+      "file": "author-deploy.dmn",
+      "source": "written for #424 part 2: one decision, E2E_AuthorDeploy_Check, used nowhere else",
+      "shows": "Deploys untenanted as an author; inkomen 29999 gives toeslag true, 30000 gives false."
     }
   ]
 }
