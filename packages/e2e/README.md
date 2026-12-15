@@ -2,7 +2,10 @@
 
 Playwright journeys against the built frontend and the built backend, signed
 out (#423), with the run's own Operaton (#424). CI runs them on every pull request into `acc`
-(`.github/workflows/e2e.yml`).
+(`.github/workflows/e2e.yml`). In CI, Operaton, Keycloak and Postgres come
+from the stack action `.github/actions/lde-stack` (#425), which other
+repositories use too; the harness still builds and starts the backend from
+the pull request's code.
 
 ```bash
 npm run test:e2e -w @linked-data-explorer/e2e
@@ -85,7 +88,7 @@ failure are still kept.
 ## The database (#424)
 
 The backend stores the shared library (processes, forms, documents) in the
-run's own database: in CI the job's Postgres service, locally a throwaway
+run's own database: in CI the job's own Postgres, locally a throwaway
 database `lde_e2e` on the RBA stack's `ronl-postgres`. Its own start-up
 migrations create the tables.
 

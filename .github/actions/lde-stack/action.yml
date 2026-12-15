@@ -1,0 +1,205 @@
+name: LDE stack
+description: >-
+  Starts an LDE stack for CI on the runner (#425): Operaton, Keycloak with the
+  CI realm, optionally Postgres and the LDE backend at this action's own
+  commit. Everything listens on localhost; the credentials are the CI realm's
+  throwaway values. See README.md in this folder.
+
+inputs:
+  origins:
+    description: Comma-separated app origins that Keycloak's public clients accept (http://host:port, no path).
+    default: http://localhost:4173,http://localhost:3000,http://localhost:4174
+  postgres:
+    description: "'true' to start Postgres (database lde_e2e on 5432)."
+    default: "false"
+  backend:
+    description: "'true' to build and start the LDE backend from this action's commit. Needs Node 24 on the PATH."
+    default: "false"
+  backend-port:
+    description: Port for the backend.
+    default: "3001"
+  operaton-port:
+    description: Host port for Operaton.
+    default: "8081"
+
+outputs:
+  backend-url:
+    description: The backend, or empty when it was not started.
+    value: ${{ steps.out.outputs.backend-url }}
+  operaton-url:
+    description: Operaton's REST API (authentication off).
+    value: ${{ steps.out.outputs.operaton-url }}
+  keycloak-url:
+    description: Keycloak; the realm is ronl.
+    value: ${{ steps.out.outputs.keycloak-url }}
+  database-url:
+    description: The database, or empty when Postgres was not started.
+    value: ${{ steps.out.outputs.database-url }}
+  e2e-username:
+    description: The CI realm's author account (realm role lde-author).
+    value: ${{ steps.out.outputs.e2e-username }}
+  e2e-password:
+    description: Its password, a throwaway CI-only value.
+    value: ${{ steps.out.outputs.e2e-password }}
+  e2e-client-secret:
+    description: The confidential client lde-e2e's secret (password grant), a throwaway CI-only value.
+    value: ${{ steps.out.outputs.e2e-client-secret }}
+  backend-log:
+    description: The backend's log file, or empty when it was not started.
+    value: ${{ steps.out.outputs.backend-log }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the inputs
+      shell: bash
+      env:
+        POSTGRES: ${{ inputs.postgres }}
+        BACKEND: ${{ inputs.backend }}
+        BACKEND_PORT: ${{ inputs.backend-port }}
+        OPERATON_PORT: ${{ inputs.operaton-port }}
+      run: |
+        fail() { echo "::error::lde-stack: $1"; exit 1; }
+        for pair in "postgres=$POSTGRES" "backend=$BACKEND"; do
+          case "${pair#*=}" in true | false) ;; *) fail "${pair%%=*} must be 'true' or 'false', not '${pair#*=}'" ;; esac
+        done
+        for pair in "backend-port=$BACKEND_PORT" "operaton-port=$OPERATON_PORT"; do
+          [[ "${pair#*=}" =~ ^[0-9]+$ ]] || fail "${pair%%=*} must be a port number, not '${pair#*=}'"
+        done
+        if [ "$BACKEND" = true ]; then
+          major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo none)
+          [ "$major" = 24 ] || fail "backend: 'true' needs Node 24 on the PATH (found: $major). Run actions/setup-node first."
+        fi
+
+    # The realm as committed, with the consumer's origins on its public clients.
+    - name: Start Keycloak
+      shell: bash
+      env:
+        ORIGINS: ${{ inputs.origins }}
+      run: |
+        root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
+        mkdir -p "$RUNNER_TEMP/lde-realm"
+        node "$GITHUB_ACTION_PATH/realm-origins.mjs" \
+          "$root/packages/e2e/keycloak/ronl-ci-realm.json" \
+          "$RUNNER_TEMP/lde-realm/ronl-ci-realm.json" "$ORIGINS"
+        docker run -d --name lde-keycloak -p 8080:8080 \
+          -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false \
+          -v "$RUNNER_TEMP/lde-realm:/opt/keycloak/data/import:ro" \
+          quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8 \
+          start-dev --import-realm
+
+    # Authentication off, Operaton's default: the container lives only for the job.
+    - name: Start Operaton
+      shell: bash
+      env:
+        OPERATON_PORT: ${{ inputs.operaton-port }}
+      run: |
+        docker run -d --name lde-operaton -p "$OPERATON_PORT:8080" \
+          -e JAVA_OPTS=-Doperaton.bpm.run.example.enabled=false \
+          operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+
+    - name: Start Postgres
+      if: inputs.postgres == 'true'
+      shell: bash
+      run: |
+        docker run -d --name lde-postgres -p 5432:5432 \
+          -e POSTGRES_DB=lde_e2e -e POSTGRES_USER=lde_e2e \
+          -e POSTGRES_PASSWORD=ci-only-lde-e2e-db-password \
+          postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+
+    # While the containers boot: the backend at this action's own commit.
+    - name: Build the backend
+      if: inputs.backend == 'true'
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH/../../.."
+        npm ci --workspace=@linked-data-explorer/backend --include-workspace-root
+        npm run build --workspace=@linked-data-explorer/backend
+
+    - name: Wait for the services
+      shell: bash
+      env:
+        POSTGRES: ${{ inputs.postgres }}
+        OPERATON_PORT: ${{ inputs.operaton-port }}
+      run: |
+        wait="$GITHUB_ACTION_PATH/wait-for.sh"
+        "$wait" Operaton 120 lde-operaton \
+          curl -fsS --max-time 2 "http://localhost:$OPERATON_PORT/engine-rest/version"
+        "$wait" "Keycloak's realm ronl" 180 lde-keycloak \
+          curl -fsS --max-time 2 http://localhost:8080/realms/ronl/.well-known/openid-configuration
+        if [ "$POSTGRES" = true ]; then
+          # -h: the entrypoint's first, socket-only server would answer too early.
+          "$wait" Postgres 60 lde-postgres \
+            docker exec lde-postgres pg_isready -h 127.0.0.1 -U lde_e2e -d lde_e2e
+        fi
+
+    # The minimal CI environment of LDE's harness (backend-env.json), from a
+    # folder without a .env, its log to a file.
+    - name: Start the backend
+      if: inputs.backend == 'true'
+      shell: bash
+      env:
+        ORIGINS: ${{ inputs.origins }}
+        POSTGRES: ${{ inputs.postgres }}
+        BACKEND_PORT: ${{ inputs.backend-port }}
+        OPERATON_PORT: ${{ inputs.operaton-port }}
+      run: |
+        root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
+        while IFS='=' read -r key value; do
+          export "$key=$value"
+        done < <(node -e 'for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(`${k}=${v}`)' \
+          "$GITHUB_ACTION_PATH/backend-env.json")
+        export PORT="$BACKEND_PORT"
+        export CORS_ORIGIN="$ORIGINS"
+        export KEYCLOAK_URL=http://localhost:8080
+        export OPERATON_BASE_URL="http://localhost:$OPERATON_PORT/engine-rest"
+        export OPERATON_USERNAME= OPERATON_PASSWORD=
+        if [ "$POSTGRES" = true ]; then
+          export DATABASE_URL=postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
+        else
+          export DATABASE_URL=
+        fi
+        mkdir -p "$RUNNER_TEMP/lde-backend"
+        cd "$RUNNER_TEMP/lde-backend"
+        nohup node "$root/packages/backend/dist/index.js" > "$RUNNER_TEMP/lde-backend.log" 2>&1 &
+        if ! "$GITHUB_ACTION_PATH/wait-for.sh" "The LDE backend" 120 - \
+          curl -fsS --max-time 2 "http://localhost:$BACKEND_PORT/v1/health/ready"; then
+          tail -200 "$RUNNER_TEMP/lde-backend.log" || true
+          exit 1
+        fi
+
+    # The credentials are read from the realm, so they cannot drift from it.
+    - name: Outputs
+      id: out
+      shell: bash
+      env:
+        POSTGRES: ${{ inputs.postgres }}
+        BACKEND: ${{ inputs.backend }}
+        BACKEND_PORT: ${{ inputs.backend-port }}
+        OPERATON_PORT: ${{ inputs.operaton-port }}
+      run: |
+        root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
+        {
+          echo "operaton-url=http://localhost:$OPERATON_PORT/engine-rest"
+          echo "keycloak-url=http://localhost:8080"
+          if [ "$POSTGRES" = true ]; then
+            echo "database-url=postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e"
+          else
+            echo "database-url="
+          fi
+          if [ "$BACKEND" = true ]; then
+            echo "backend-url=http://localhost:$BACKEND_PORT"
+            echo "backend-log=$RUNNER_TEMP/lde-backend.log"
+          else
+            echo "backend-url="
+            echo "backend-log="
+          fi
+          node -e '
+            const realm = require(process.argv[1]);
+            const user = realm.users.find((u) => u.username === "lde-e2e");
+            const client = realm.clients.find((c) => c.clientId === "lde-e2e");
+            console.log(`e2e-username=${user.username}`);
+            console.log(`e2e-password=${user.credentials.find((c) => c.type === "password").value}`);
+            console.log(`e2e-client-secret=${client.secret}`);
+          ' "$root/packages/e2e/keycloak/ronl-ci-realm.json"
+        } >> "$GITHUB_OUTPUT"

@@ -53,23 +53,25 @@ through the action's input (see §4).
 | renovate | `npx --package renovate@44.50.3` for the validator | `zizmor.yml`  | by hand                                      |
 | semgrep  | `pip install semgrep==1.176.1` into a venv         | `semgrep.yml` | by hand                                      |
 
-**Container images.** One workflow starts three containers, each pinned by digest with
-its version in the tag:
+**Container images.** One action, `.github/actions/lde-stack` (#425), starts
+three containers for `e2e.yml` and for other repositories' CI, each pinned by
+digest with its version in the tag:
 
-| Image                            | Pinned at                                                                 | Where     |
-| -------------------------------- | ------------------------------------------------------------------------- | --------- |
-| `operaton/operaton:2.1.5`        | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `e2e.yml` |
-| `quay.io/keycloak/keycloak:23.0` | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `e2e.yml` |
-| `postgres:16-alpine`             | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `e2e.yml` |
+| Image                            | Pinned at                                                                 | Where                  |
+| -------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
+| `operaton/operaton:2.1.5`        | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
+| `quay.io/keycloak/keycloak:23.0` | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
+| `postgres:16-alpine`             | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
 
 All three are the digests `ronl-business-api`'s `docker-compose.yml` runs
 (`ronl-operaton`, its Keycloak and `ronl-postgres`), so CI and a local run use
-the same builds. Operaton and Postgres are job services; Keycloak is started by
-a `docker run` step, because a service container cannot take `start-dev
---import-realm` or a mounted realm. Renovate's `github-actions` manager reads a
-job's `services` images (confirm they are listed on the Dependency Dashboard
-before relying on that) but not an image in a `run:` step: Keycloak is bumped by
-hand. Move each together with RBA's compose file.
+the same builds. The action starts them with `docker run`, because a composite
+action cannot declare job services (and Keycloak needs `start-dev
+--import-realm` and a mounted realm in any case). Renovate sees none of them:
+its `github-actions` manager reads job `services` images, not images in a
+`run:` step. They are bumped by hand, each together with RBA's compose file.
+`check-supply-chain` checks the workflows' `uses:` pins; the action uses no
+other action, so it adds nothing there.
 
 `semgrep.yml` is the Semgrep Code and Supply Chain scan. Supply Chain covers the
 `package-lock.json` tree, which nothing above does: this page pins what the
@@ -254,23 +256,31 @@ pinned: they are whatever Ubuntu 24.04's archive serves that day, like the
 runner image above. They run only inside the test job, which has
 `contents: read` and no secrets, and nothing they touch is deployed.
 
-Since #424 the same job starts its own Operaton as a service container (pinned
-above) and the journeys deploy to it and evaluate on it. It has authentication
+Since #424 the same job starts its own Operaton (pinned above; a service
+container until #425, now the stack action) and the journeys deploy to it and evaluate on it. It has authentication
 off and lives only for the job; the harness refuses any engine that is not on
 the runner, so no run reaches `operaton.open-regels.nl` or ACC's engine.
 
 Since #424's part 2 the job also starts its own Keycloak (pinned above) with
 the realm in `packages/e2e/keycloak/ronl-ci-realm.json`. That realm's user
 password and client secret are throwaway values, marked CI-only in the realm
-and written in plain text in `e2e.yml`: they open nothing outside the job's
+and read from it by the stack action's outputs: they open nothing outside the job's
 own container, and the file is never imported anywhere else. The harness
 refuses a Keycloak that is not on the runner.
 
 Since part 3 the job also starts its own Postgres (pinned above), database
-`lde_e2e`, with a throwaway password written in plain text in `e2e.yml`; the
+`lde_e2e`, with a throwaway password written in plain text in `e2e.yml` and
+the stack action; the
 container lives only for the job. The harness accepts no other database name
 and no host off the runner, so a run never writes to a development or
 production library.
+
+Since #425 a second job, `Stack action (backend)`, runs the action as the
+TTL editor and RBA will: with the backend built from the commit, then an
+author's deploy and evaluate against it. Same permissions (`contents: read`),
+no secrets. It is not a required check: it guards the action for its
+consumers, and `E2E` already covers the services. A consumer pins the action
+by commit SHA, which also fixes the backend it builds.
 
 The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
 (`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`

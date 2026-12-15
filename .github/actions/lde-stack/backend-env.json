@@ -1,0 +1,10 @@
+{
+  "DEPLOYMENT_ENV": "dev",
+  "HOST": "127.0.0.1",
+  "TEST_DEPLOY_ENABLED": "true",
+  "TRIPLYDB_ENDPOINT": "https://triplydb.invalid/sparql",
+  "AUTH_CLIENTS": "",
+  "E2E_FIXTURES_SYNC": "",
+  "DSO_MAP_NIGHTLY_UTC": "",
+  "NODE_ENV": ""
+}
