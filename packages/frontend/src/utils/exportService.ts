@@ -5,6 +5,7 @@
 
 import JSZip from 'jszip';
 
+import { getConfig } from '../config';
 import { getDeployTarget } from '../services/deployTargetService';
 import { DmnModel } from '../types';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -12,7 +13,7 @@ import { ChainExportData, ExportFormat, ExportOptions, ExportResult } from '../t
 import { generateFilename, getFormatById } from './exportFormats';
 
 // Get API base URL from environment
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 /**
  * Download a blob as a file
@@ -215,7 +216,7 @@ function escapeXml(unsafe: string): string {
  * Fetch DMN XML from backend
  */
 async function fetchDmnXml(definitionKey: string): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/v1/dmns/${encodeURIComponent(definitionKey)}/xml`);
+  const response = await fetch(`${apiBase()}/v1/dmns/${encodeURIComponent(definitionKey)}/xml`);
 
   if (!response.ok) {
     throw new Error(`Failed to fetch DMN ${definitionKey}: ${response.statusText}`);

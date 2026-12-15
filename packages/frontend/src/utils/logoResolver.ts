@@ -7,6 +7,8 @@
  * Handles caching and error gracefully.
  */
 
+import { getConfig } from '../config';
+
 interface Asset {
   id: string;
   name: string;
@@ -71,8 +73,7 @@ interface AssetsApiResponse {
  * Fetch assets from backend API
  */
 async function fetchAssets(account: string, dataset: string, apiToken?: string): Promise<Asset[]> {
-  // Use existing Vite environment variable with fallback
-  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+  const { backendUrl } = getConfig();
 
   const params = new URLSearchParams({ account, dataset });
 

@@ -1,6 +1,7 @@
 import { Building2, ExternalLink, Mail, Phone, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { VendorService } from '../../types/vendor.types';
 import { getProblemDetail } from '../../utils/problem';
 
@@ -11,7 +12,7 @@ interface VendorModalProps {
   onClose: () => void;
 }
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 const VendorModal: React.FC<VendorModalProps> = ({
   dmnIdentifier,
@@ -27,7 +28,7 @@ const VendorModal: React.FC<VendorModalProps> = ({
     const fetchVendors = async () => {
       try {
         setIsLoading(true);
-        const url = `${API_BASE_URL}/v1/vendors/dmn/${encodeURIComponent(dmnIdentifier)}?endpoint=${encodeURIComponent(endpoint)}`;
+        const url = `${apiBase()}/v1/vendors/dmn/${encodeURIComponent(dmnIdentifier)}?endpoint=${encodeURIComponent(endpoint)}`;
         const response = await fetch(url);
         const data = await response.json();
 

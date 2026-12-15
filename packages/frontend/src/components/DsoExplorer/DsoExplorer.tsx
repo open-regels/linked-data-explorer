@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getConfig } from '../../config';
 import {
   authoritiesByLevel,
   AuthorityLevel,
@@ -543,14 +544,14 @@ function authorityLabel(bestuursorgaan?: {
 // LDE extracts a DMN from the conclusie STTR but has no local DMN store: the DMN
 // picker reads from TriplyDB via SPARQL. The CPSV Editor already deploys DMNs to
 // Operaton and publishes their RDF to that same TriplyDB graph, so we hand the
-// extracted DMN off to it rather than duplicating that pipeline here.
-const CPSV_EDITOR_URL = import.meta.env.VITE_CPSV_EDITOR_URL || 'http://localhost:3002';
+// extracted DMN off to it rather than duplicating that pipeline here. Its URL is
+// the setting cpsvEditorUrl, read when a link is built.
 
 /**
  * Build the CPSV Editor deep-link for publishing a DSO-extracted DMN.
  *
  * Contract (consumed by the CPSV Editor, separate codebase):
- *   <CPSV_EDITOR_URL>/?dsoImport=dmn&dmnId=<id>&env=<pre|prod>&...metadata
+ *   <cpsvEditorUrl>/?dsoImport=dmn&dmnId=<id>&env=<pre|prod>&...metadata
  *
  * Only identifiers + DSO metadata travel in the URL. The CPSV Editor fetches the
  * DMN XML itself from the shared LDE backend
@@ -574,7 +575,7 @@ function buildCpsvEditorImportUrl(params: {
   if (params.authority) q.set('authority', params.authority);
   if (params.activityUrn) q.set('activityUrn', params.activityUrn);
   if (params.functioneleStructuurRef) q.set('fsRef', params.functioneleStructuurRef);
-  return `${CPSV_EDITOR_URL.replace(/\/$/, '')}/?${q.toString()}`;
+  return `${getConfig().cpsvEditorUrl.replace(/\/$/, '')}/?${q.toString()}`;
 }
 
 // ── Applicable Rules (STTR) ──────────────────────────────────────────────────

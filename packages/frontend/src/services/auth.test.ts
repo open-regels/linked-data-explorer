@@ -71,12 +71,19 @@ class FakeChannel {
 const SILENT = `${window.location.origin}/silent-check-sso.html`;
 const CALLBACK = `${window.location.origin}/auth-callback.html`;
 
-async function load() {
+/**
+ * A fresh copy of the module. It creates no Keycloak instance at import, so
+ * that importing it without the settings cannot throw; `prepare` runs on the
+ * first instance, the one initAuth creates, before it is initialised.
+ */
+async function load(prepare?: (fake: Fake) => void) {
   vi.resetModules();
   kc.instances = [];
-  const mod = await import('./auth');
-  return { auth: mod, fake: kc.instances[0] as Fake };
+  kc.prepare = prepare ? (f) => kc.instances.length === 1 && prepare(f as Fake) : null;
+  return { auth: await import('./auth') };
 }
+
+const first = () => kc.instances[0] as Fake;
 
 const latest = () => kc.instances[kc.instances.length - 1] as Fake;
 
@@ -112,14 +119,70 @@ afterEach(() => {
 });
 
 describe('auth service', () => {
-  test('uses realm ronl and the linked-data-explorer client', async () => {
-    await load();
-    expect(kc.config).toMatchObject({ realm: 'ronl', clientId: 'linked-data-explorer' });
+  test('takes the Keycloak URL, realm and client from the settings', async () => {
+    const { auth } = await load();
+    await auth.initAuth();
+    expect(kc.config).toEqual({
+      url: 'http://localhost:8080',
+      realm: 'ronl',
+      clientId: 'linked-data-explorer',
+    });
+  });
+
+  test('another realm and client in the settings are used as they are', async () => {
+    const configured = window.__LDE_CONFIG__;
+    window.__LDE_CONFIG__ = {
+      ...configured!,
+      keycloakUrl: 'https://kc.example',
+      keycloakRealm: 'other',
+      keycloakClientId: 'other-explorer',
+    };
+    try {
+      const { auth } = await load();
+      await auth.initAuth();
+    } finally {
+      window.__LDE_CONFIG__ = configured;
+    }
+    expect(kc.config).toEqual({
+      url: 'https://kc.example',
+      realm: 'other',
+      clientId: 'other-explorer',
+    });
+  });
+
+  test('importing it without the settings does not throw; nothing is created until used', async () => {
+    const configured = window.__LDE_CONFIG__;
+    delete window.__LDE_CONFIG__;
+    try {
+      const { auth } = await load();
+      expect(kc.instances).toHaveLength(0);
+      await expect(auth.authHeaders()).resolves.toEqual({});
+      expect(auth.getAuthState()).toMatchObject({ ready: false });
+    } finally {
+      window.__LDE_CONFIG__ = configured;
+    }
+  });
+
+  test('signing in before the load check finished creates the instance it needs', async () => {
+    const { auth } = await load();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await auth.signIn('medewerker');
+    expect(kc.instances).toHaveLength(1);
+    expect(first().login).toHaveBeenCalled();
+  });
+
+  test('signing out before the load check finished creates the instance it needs', async () => {
+    const { auth } = await load();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await auth.signOut();
+    expect(kc.instances).toHaveLength(1);
+    expect(first().logout).toHaveBeenCalled();
   });
 
   test('a visitor who never signed in is not sent to Keycloak on load', async () => {
-    const { auth, fake } = await load();
+    const { auth } = await load();
     await auth.initAuth();
+    const fake = first();
     const options = fake.init.mock.calls[0][0];
     expect(options).toMatchObject({ pkceMethod: 'S256', checkLoginIframe: false });
     expect(options.onLoad).toBeUndefined();
@@ -128,9 +191,9 @@ describe('auth service', () => {
 
   test('someone who signed in before gets a silent check-sso in a hidden frame on load', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     expect(fake.init).toHaveBeenCalledWith(
       expect.objectContaining({ onLoad: 'check-sso', silentCheckSsoRedirectUri: SILENT })
     );
@@ -144,15 +207,15 @@ describe('auth service', () => {
 
   test('isAuthor follows the realm role lde-author', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake, ['pa-author']);
+    const { auth } = await load((f) => signInFake(f, ['pa-author']));
     await auth.initAuth();
     expect(auth.getAuthState()).toMatchObject({ signedIn: true, isAuthor: false });
   });
 
   test('"Medewerker" opens the employee password page in a popup; the page stays', async () => {
-    const { auth, fake } = await load();
+    const { auth } = await load();
     await auth.initAuth();
+    const fake = first();
     const { open } = openPopup();
     void auth.signIn('medewerker');
     expect(fake.createLoginUrl).toHaveBeenCalledWith({
@@ -182,8 +245,9 @@ describe('auth service', () => {
   });
 
   test('"Flevoland-account" goes straight to Entra, in the popup', async () => {
-    const { auth, fake } = await load();
+    const { auth } = await load();
     await auth.initAuth();
+    const fake = first();
     openPopup();
     void auth.signIn('flevoland');
     expect(fake.createLoginUrl).toHaveBeenCalledWith({
@@ -267,8 +331,9 @@ describe('auth service', () => {
   });
 
   test('a blocked popup falls back to the full-page sign-in', async () => {
-    const { auth, fake } = await load();
+    const { auth } = await load();
     await auth.initAuth();
+    const fake = first();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signIn('medewerker');
     expect(fake.login).toHaveBeenCalledWith(
@@ -288,9 +353,9 @@ describe('auth service', () => {
 
   test('signing out ends the session in a popup and stays on the page', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     const { open } = openPopup();
 
     await auth.signOut();
@@ -308,9 +373,9 @@ describe('auth service', () => {
 
   test('a blocked popup on sign-out falls back to the full-page sign-out', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signOut();
     expect(fake.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin });
@@ -325,9 +390,9 @@ describe('auth service', () => {
 
   test('authHeaders refreshes the token and sends it as Bearer', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     await expect(auth.authHeaders()).resolves.toEqual({ Authorization: 'Bearer tok' });
     expect(fake.updateToken).toHaveBeenCalledWith(30);
   });
@@ -348,9 +413,9 @@ describe('auth service', () => {
 
   test('a failed refresh signs the user out and sends no header', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     const listener = vi.fn();
     auth.subscribe(listener);
     fake.updateToken.mockRejectedValue(new Error('expired'));
@@ -362,8 +427,7 @@ describe('auth service', () => {
 
   test('a failing Keycloak on load leaves the app usable, signed out', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    fake.init.mockRejectedValue(new Error('unreachable'));
+    const { auth } = await load((f) => f.init.mockRejectedValue(new Error('unreachable')));
     await auth.initAuth();
     expect(auth.getAuthState()).toMatchObject({ ready: true, signedIn: false });
   });
@@ -372,9 +436,10 @@ describe('auth service', () => {
 describe('auth service — the remaining branches', () => {
   test('without a name in the token, the username is shown', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
-    fake.tokenParsed = { preferred_username: 'jdoe' };
+    const { auth } = await load((f) => {
+      signInFake(f);
+      f.tokenParsed = { preferred_username: 'jdoe' };
+    });
     await auth.initAuth();
     expect(auth.getAuthState()).toEqual({
       ready: true,
@@ -386,18 +451,19 @@ describe('auth service — the remaining branches', () => {
 
   test('a token without name or claims still signs in, nameless', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
-    fake.tokenParsed = undefined;
+    const { auth } = await load((f) => {
+      signInFake(f);
+      f.tokenParsed = undefined;
+    });
     await auth.initAuth();
     expect(auth.getAuthState()).toEqual({ ready: true, signedIn: true, isAuthor: false });
   });
 
   test('without a token after the refresh, no header is sent', async () => {
     localStorage.setItem('lde.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const { auth } = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     fake.token = undefined;
     await expect(auth.authHeaders()).resolves.toEqual({});
   });
@@ -410,7 +476,7 @@ describe('auth service — the remaining branches', () => {
   });
 
   test('with storage unavailable, it still works, signed out on load', async () => {
-    const { auth, fake } = await load();
+    const { auth } = await load();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
@@ -418,6 +484,7 @@ describe('auth service — the remaining branches', () => {
       throw new Error('blocked');
     });
     await auth.initAuth();
+    const fake = first();
     expect(fake.init.mock.calls[0][0].onLoad).toBeUndefined();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signIn('medewerker');

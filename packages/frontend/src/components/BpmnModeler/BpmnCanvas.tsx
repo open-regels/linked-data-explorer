@@ -16,6 +16,7 @@ import ReactDOM from 'react-dom/client';
 
 import { BpmnService } from '@/src/services/bpmnService';
 
+import { getConfig } from '../../config';
 import { useLockedAction } from '../../hooks/useAuth';
 import { authHeaders } from '../../services/auth';
 import { getDeployTarget } from '../../services/deployTargetService';
@@ -44,7 +45,7 @@ import PhaseMarkerSelector from './PhaseMarkerSelector';
 import ProcessPhasesEditor from './ProcessPhasesEditor';
 import ronlModdleDescriptor from './ronlModdleDescriptor.json';
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 /** One colour per phase, by its position in the set (#242). */
 const PHASE_COLOURS = [
@@ -796,7 +797,7 @@ const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
       const processKey = findProcessId(xml) ?? `process-${Date.now()}`;
 
-      const response = await fetch(`${API_BASE_URL}/api/dmns/process/deploy`, {
+      const response = await fetch(`${apiBase()}/api/dmns/process/deploy`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({

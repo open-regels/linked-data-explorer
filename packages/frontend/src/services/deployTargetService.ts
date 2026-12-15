@@ -11,13 +11,15 @@
  * again, so the modal names the target once the backend is reachable.
  */
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+import { getConfig } from '../config';
+
+const apiBase = () => getConfig().backendUrl;
 
 let cached: Promise<string | null> | null = null;
 
 async function fetchDeployTarget(): Promise<string | null> {
   try {
-    const response = await fetch(`${API_BASE_URL}/v1/dmns/process/deploy-target`);
+    const response = await fetch(`${apiBase()}/v1/dmns/process/deploy-target`);
     if (!response.ok) return null;
     const data = (await response.json()) as {
       success: boolean;

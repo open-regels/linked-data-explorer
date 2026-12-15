@@ -8,9 +8,10 @@
  * Assets are referenced by URL only — no binary data is stored in localStorage.
  */
 
+import { getConfig } from '../config';
 import { DocumentAsset } from '../types/document.types';
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 interface CacheEntry {
   assets: DocumentAsset[];
@@ -57,7 +58,7 @@ export async function fetchAssets(
 
   try {
     const params = new URLSearchParams({ account: parsed.account, dataset: parsed.dataset });
-    const response = await fetch(`${API_BASE_URL}/v1/triplydb/assets?${params.toString()}`);
+    const response = await fetch(`${apiBase()}/v1/triplydb/assets?${params.toString()}`);
 
     if (!response.ok) {
       console.warn('[assetService] Failed to fetch assets:', response.statusText);
@@ -86,7 +87,7 @@ export async function fetchVariableHints(
 ): Promise<Array<{ name: string; type: string }>> {
   try {
     const response = await fetch(
-      `${API_BASE_URL}/v1/process/${encodeURIComponent(processKey)}/variable-hints`
+      `${apiBase()}/v1/process/${encodeURIComponent(processKey)}/variable-hints`
     );
     if (!response.ok) return [];
     const data = (await response.json()) as {

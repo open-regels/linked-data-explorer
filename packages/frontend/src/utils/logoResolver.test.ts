@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { provideConfigWithoutDom } from '../test/runtimeConfig';
 import { clearLogoCache, prefetchLogos, resolveLogo } from './logoResolver';
+
+// The module reads the backend URL from the settings on every call.
+provideConfigWithoutDom();
 
 const ENDPOINT =
   'https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql';

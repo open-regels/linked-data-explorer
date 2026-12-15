@@ -1,8 +1,9 @@
+import { getConfig } from '../config';
 import { BpmnProcess } from '../types';
 import { authHeaders, getAuthState } from './auth';
 
 const STORAGE_KEY = 'linkedDataExplorer_bpmnProcesses';
-const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 /** The backend's 409 PROCESS_ID_TAKEN (#171): who already holds the process id. */
 export interface ProcessIdConflict {
@@ -69,7 +70,7 @@ export class BpmnService {
         this.setLocalOnly(process.id, true);
         return { saved: true, localOnly: true };
       }
-      const res = await fetch(`${API_BASE}/v1/assets/bpmn`, {
+      const res = await fetch(`${apiBase()}/v1/assets/bpmn`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({
@@ -157,7 +158,7 @@ export class BpmnService {
 
     void (async () => {
       try {
-        await fetch(`${API_BASE}/v1/assets/bpmn/${processId}`, {
+        await fetch(`${apiBase()}/v1/assets/bpmn/${processId}`, {
           method: 'DELETE',
           headers: await authHeaders(),
         });
@@ -184,7 +185,7 @@ export class BpmnService {
   /** Fetches user assets from the API, merges with local examples, updates localStorage cache. */
   static async hydrateFromServer(): Promise<BpmnProcess[]> {
     try {
-      const res = await fetch(`${API_BASE}/v1/assets/bpmn`);
+      const res = await fetch(`${apiBase()}/v1/assets/bpmn`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { data } = (await res.json()) as { data: BpmnProcess[] };
       const local = this.getProcesses();

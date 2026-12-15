@@ -35,6 +35,7 @@ import GraphView from './components/GraphView';
 import ResultsTable from './components/ResultsTable';
 import RopaEditor from './components/RopaEditor/RopaEditor';
 import ShaclValidator from './components/ShaclValidator';
+import { getConfig } from './config';
 import { useLockedAction } from './hooks/useAuth';
 import { authHeaders } from './services/auth';
 import { executeSparqlQuery } from './services/sparqlService';
@@ -80,7 +81,7 @@ const App: React.FC = () => {
   const [newEndpointUrl, setNewEndpointUrl] = useState('');
   const [selectedLibraryQuery, setSelectedLibraryQuery] = useState<string | null>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+  const API_BASE_URL = getConfig().backendUrl;
 
   // By now DsoExplorer has been mounted with the link. Drop it, so that neither a
   // reload nor coming back to the DSO Explorer applies it again.

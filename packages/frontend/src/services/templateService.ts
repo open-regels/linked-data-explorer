@@ -1,7 +1,8 @@
+import { getConfig } from '../config';
 import { ChainPreset } from '../types/chainBuilder.types';
 import { getProblemDetail } from '../utils/problem';
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 export interface ChainTemplate extends ChainPreset {
   type: 'sequential' | 'drd'; // NEW: Distinguish between semantic chains and DRDs
@@ -45,8 +46,8 @@ export class TemplateService {
     try {
       // Build URL with optional endpoint parameter
       const url = endpoint
-        ? `${API_BASE_URL}/api/chains/templates?endpoint=${encodeURIComponent(endpoint)}`
-        : `${API_BASE_URL}/api/chains/templates`;
+        ? `${apiBase()}/api/chains/templates?endpoint=${encodeURIComponent(endpoint)}`
+        : `${apiBase()}/api/chains/templates`;
 
       const response = await fetch(url);
       const data = await response.json();
@@ -75,7 +76,7 @@ export class TemplateService {
         params.append('endpoint', endpoint);
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/chains/templates?${params}`);
+      const response = await fetch(`${apiBase()}/api/chains/templates?${params}`);
       const data = await response.json();
 
       if (data.success) {
@@ -101,8 +102,8 @@ export class TemplateService {
     try {
       // Build URL with optional endpoint parameter
       const url = endpoint
-        ? `${API_BASE_URL}/api/chains/templates/${id}?endpoint=${encodeURIComponent(endpoint)}`
-        : `${API_BASE_URL}/api/chains/templates/${id}`;
+        ? `${apiBase()}/api/chains/templates/${id}?endpoint=${encodeURIComponent(endpoint)}`
+        : `${apiBase()}/api/chains/templates/${id}`;
 
       const response = await fetch(url);
       const data = await response.json();

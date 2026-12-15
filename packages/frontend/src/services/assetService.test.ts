@@ -2,7 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
+import { provideConfigWithoutDom } from '../test/runtimeConfig';
 import { fetchAssets, fetchVariableHints } from './assetService';
+
+// The module reads the backend URL from the settings on every call.
+provideConfigWithoutDom();
 
 const server = setupServer();
 
