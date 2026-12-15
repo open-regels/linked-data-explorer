@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { keycloakUrl } from './support/keycloak.ts';
 import { operatonCredentials, operatonUrl } from './support/operaton.ts';
 
 // The backend as CI starts it (packages/backend/README.md, "Running in CI").
@@ -16,11 +17,12 @@ export const BACKEND_ENV: Record<string, string> = {
   // The anonymous test deploy to TestOnly (#163), which test-deploy.spec.ts proves.
   TEST_DEPLOY_ENABLED: 'true',
   TRIPLYDB_ENDPOINT: 'https://triplydb.invalid/sparql',
-  CORS_ORIGIN: 'http://127.0.0.1:4173',
+  CORS_ORIGIN: 'http://localhost:4173',
   DATABASE_URL: '',
   OPERATON_USERNAME: engineCredentials.username,
   OPERATON_PASSWORD: engineCredentials.password,
-  KEYCLOAK_URL: '',
+  // The run's own Keycloak (support/keycloak.ts); the frontend build uses the same.
+  KEYCLOAK_URL: keycloakUrl(process.env),
   AUTH_CLIENTS: '',
   E2E_FIXTURES_SYNC: '',
   DSO_MAP_NIGHTLY_UTC: '',
@@ -37,7 +39,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: 'http://localhost:4173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -47,14 +49,14 @@ export default defineConfig({
       command: 'node ../backend/dist/index.js',
       cwd: '.',
       env: BACKEND_ENV,
-      url: 'http://127.0.0.1:3101/v1/health/ready',
+      url: 'http://localhost:3101/v1/health/ready',
       reuseExistingServer: false,
       timeout: 120_000,
     },
     {
       command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
       cwd: '../frontend',
-      url: 'http://127.0.0.1:4173',
+      url: 'http://localhost:4173',
       reuseExistingServer: false,
       timeout: 120_000,
     },

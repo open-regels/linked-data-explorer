@@ -6,7 +6,7 @@ import { fixture } from '../support/fixtures';
 // (#424): signed out, a DMN deploys to tenant TestOnly and evaluates there, and
 // only there. API-level: no signed-out LDE screen deploys; the TTL editor's
 // "Test deploy" is the caller (ttl-editor#305).
-const BACKEND = 'http://127.0.0.1:3101';
+const BACKEND = 'http://localhost:3101';
 const KEY = 'E2E_TestDeploy_Check';
 
 test('signed out, a DMN deploys to TestOnly and evaluates there', async ({ request }) => {

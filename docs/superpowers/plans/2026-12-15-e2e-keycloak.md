@@ -39,51 +39,53 @@
 
 - Produces: `keycloakUrl(env): string` (default `http://localhost:8080`, no trailing slash, local only); `keycloakCredentials(env): { username: string; password: string; clientSecret: string }`; `e2eToken(url, creds): Promise<string>` (password grant on client `lde-e2e`, realm `ronl`); `checkKeycloak(url, creds): Promise<void>`.
 
-- [ ] **Step 1: Failing tests** in `support/keycloak.test.ts` (throwaway `node:http` servers as in part 1):
+- [x] **Step 1: Failing tests** in `support/keycloak.test.ts` (throwaway `node:http` servers as in part 1):
   - `keycloakUrl({})` → `'http://localhost:8080'`; a remote or look-alike host throws `/not on this machine/`.
   - down (`http://127.0.0.1:9`) → rejects `/No Keycloak answers at/` and `/RBA stack/`;
   - well-known 404 → rejects `/realm ronl/`;
   - token endpoint 401 `{"error":"invalid_grant"}` → rejects `/E2E_KEYCLOAK_PASSWORD/`;
   - token endpoint 401 `{"error":"unauthorized_client"}` or `invalid_client` → rejects `/E2E_KEYCLOAK_CLIENT_SECRET/`;
   - all good → resolves; the server saw `grant_type=password`, `client_id=lde-e2e`, the username and the secret.
-- [ ] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (module not found).
-- [ ] **Step 3: Implement**, and have global setup run `checkKeycloak` after `checkOperaton`.
-- [ ] **Step 4: Run** the same. Expected: PASS, part 1's 8 tests too.
+- [x] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (module not found).
+- [x] **Step 3: Implement**, and have global setup run `checkKeycloak` after `checkOperaton`.
+- [x] **Step 4: Run** the same. Expected: PASS, part 1's 8 tests too.
 
 ### Task 2: the harness on `localhost`, wired to Keycloak
 
 **Files:** Modify `packages/e2e/playwright.config.ts` (`BACKEND_ENV`: `CORS_ORIGIN 'http://localhost:4173'`, `KEYCLOAK_URL keycloakUrl(process.env)`; `baseURL`; webServer `url`s), `packages/e2e/scripts/build-apps.mjs` (`VITE_API_BASE_URL 'http://localhost:3101'`, `VITE_KEYCLOAK_URL` from `keycloakUrl`), `journeys/bundle.spec.ts`, `journeys/test-deploy.spec.ts` (its `BACKEND`), `support/operaton.test.ts`.
 
-- [ ] **Step 1: Failing tests:** in `support/operaton.test.ts` (or a new `support/harness.test.ts`): `BACKEND_ENV.KEYCLOAK_URL === keycloakUrl(process.env)`, `BACKEND_ENV.CORS_ORIGIN === 'http://localhost:4173'`. In `bundle.spec.ts`: the bundle inlines `"http://localhost:3101"` and `"http://localhost:8080"` (with the default URL), and still no production host.
-- [ ] **Step 2: Run** `npm run test:support`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Keep `VITE_CPSV_EDITOR_URL` at the unreachable stand-in.
-- [ ] **Step 4: Run** `npm run test:support`. Expected: PASS. (The bundle check runs with the journeys in Task 3.)
+- [x] **Step 1: Failing tests:** in `support/operaton.test.ts` (or a new `support/harness.test.ts`): `BACKEND_ENV.KEYCLOAK_URL === keycloakUrl(process.env)`, `BACKEND_ENV.CORS_ORIGIN === 'http://localhost:4173'`. In `bundle.spec.ts`: the bundle inlines `"http://localhost:3101"` and `"http://localhost:8080"` (with the default URL), and still no production host.
+- [x] **Step 2: Run** `npm run test:support`. Expected: FAIL.
+- [x] **Step 3: Implement.** Keep `VITE_CPSV_EDITOR_URL` at the unreachable stand-in.
+- [x] **Step 4: Run** `npm run test:support`. Expected: PASS. (The bundle check runs with the journeys in Task 3.)
 
 ### Task 3: the CI realm and the sign-in journey
 
 **Files:** Create `packages/e2e/keycloak/ronl-ci-realm.json`, `packages/e2e/support/realm.test.ts`, `packages/e2e/journeys/sign-in.spec.ts`; Modify `packages/e2e/README.md`.
 
-- [ ] **Step 1: Failing test** `support/realm.test.ts`: the realm file parses; realm `ronl`; role `lde-author`; clients `linked-data-explorer` and `ttl-editor` public, each with redirect URIs `http://localhost:4173/*`, `http://localhost:3000/*`, `http://localhost:4174/*` and matching web origins; client `lde-e2e` confidential with `directAccessGrantsEnabled: true`; user `lde-e2e` enabled, with `lde-author`; a top-level `"_comment"` containing `CI-only`.
-- [ ] **Step 2: Run** `npm run test:support`. Expected: FAIL (file missing).
-- [ ] **Step 3: Write the realm.** Token claims the backend needs: `azp` (default), `realm_access.roles` (default roles scope), a name for the menu (`firstName`/`lastName` set).
-- [ ] **Step 4: Run** `npm run test:support`. Expected: PASS.
-- [ ] **Step 5: The journey** `signed in through Medewerker, the app shows an author`: open the sign-in menu, click "Medewerker" while waiting for the `popup`; in the popup fill `#username` (from `keycloakCredentials`) and `#password`, click `#kc-login`; on the page expect the "Sign out" button and no "View only". If the popup shows `Invalid parameter: redirect_uri`, fail with a message naming the one-time client edit (README); if "View only" shows, fail naming the `lde-author` role.
-- [ ] **Step 6: The owner's one-time edit**, documented in the README: in the local Keycloak admin console, realm `ronl`, client `linked-data-explorer`, add `http://localhost:4173/*` to Valid redirect URIs and `http://localhost:4173` to Web origins, keeping what is there. Not RBA's script: it sets exactly one origin and would drop `http://localhost:3000`.
+- [x] **Step 1: Failing test** `support/realm.test.ts`: the realm file parses; realm `ronl`; role `lde-author`; clients `linked-data-explorer` and `ttl-editor` public, each with redirect URIs `http://localhost:4173/*`, `http://localhost:3000/*`, `http://localhost:4174/*` and matching web origins; client `lde-e2e` confidential with `directAccessGrantsEnabled: true`; user `lde-e2e` enabled, with `lde-author`; a top-level `"_comment"` containing `CI-only`.
+- [x] **Step 2: Run** `npm run test:support`. Expected: FAIL (file missing).
+- [x] **Step 3: Write the realm.** Token claims the backend needs: `azp` (default), `realm_access.roles` (default roles scope), a name for the menu (`firstName`/`lastName` set).
+- [x] **Step 4: Run** `npm run test:support`. Expected: PASS.
+- [x] **Step 5: The journey** `signed in through Medewerker, the app shows an author`: open the sign-in menu, click "Medewerker" while waiting for the `popup`; in the popup fill `#username` (from `keycloakCredentials`) and `#password`, click `#kc-login`; on the page expect the "Sign out" button and no "View only". If the popup shows `Invalid parameter: redirect_uri`, fail with a message naming the one-time client edit (README); if "View only" shows, fail naming the `lde-author` role.
+- [x] **Step 6: The owner's one-time edit**, documented in the README: in the local Keycloak admin console, realm `ronl`, client `linked-data-explorer`, add `http://localhost:4173/*` to Valid redirect URIs and `http://localhost:4173` to Web origins, keeping what is there. Not RBA's script: it sets exactly one origin and would drop `http://localhost:3000`.
+
+**Deviations (15 December 2026):** the CI-only marking is in the realm's `displayName`, not a top-level `_comment`, which Keycloak's import may reject. `scripts/build-apps.mjs` exports `FRONTEND_ENV` and builds only when run, so the support checks can read it (with a `.d.mts` for the typecheck). The servers keep listening on `127.0.0.1` while every URL says `localhost`; the owner's run (13 passed) confirms that works. The owner made the one-time client edit before Task 3.
 
 ### Task 4: the author deploy and the fixture bundle
 
 **Files:** Create `packages/e2e/fixtures/author-deploy.dmn` (+ `manifest.json` entry), `packages/e2e/journeys/author-deploy.spec.ts`, `packages/e2e/journeys/deploy-fixtures.spec.ts`.
 
-- [ ] **Step 1:** Fixture: decision `E2E_AuthorDeploy_Check`, `camunda:historyTimeToLive="180"`, input `inkomen` (`integer`), output `toeslag` (`boolean`): `< 30000` → `true`, `>= 30000` → `false`.
-- [ ] **Step 2:** `author-deploy.spec.ts`, `as an author, a DMN deploys untenanted and evaluates`: token from `e2eToken`; `POST /v1/dmns/deploy` with `Authorization: Bearer …` → 200 with a `deploymentId` (message: the body); evaluate untenanted `inkomen 29999` → `toeslag true`, `30000` → `false`, exact; the same deploy without a token is the signed-out test deploy path, not checked here.
-- [ ] **Step 3:** `deploy-fixtures.spec.ts`, `the e2e fixture bundle deploys to the run's engine`: run `node ../../scripts/deploy-e2e-fixtures.mjs` with `LDE_URL http://localhost:3101`, `KEYCLOAK_URL`, `LDE_E2E_USERNAME`/`LDE_E2E_PASSWORD`/`LDE_E2E_CLIENT_SECRET` from `keycloakCredentials`, `TTL_EDITOR_REPO` passed through; expect exit 0, output as the message; test timeout 5 minutes.
-- [ ] **Step 4: The owner runs** `E2E_OPERATON_USERNAME=… E2E_OPERATON_PASSWORD=… E2E_KEYCLOAK_PASSWORD=… E2E_KEYCLOAK_CLIENT_SECRET=… npm run test:e2e -w @linked-data-explorer/e2e` after the one-time edit. Expected: all pass.
+- [x] **Step 1:** Fixture: decision `E2E_AuthorDeploy_Check`, `camunda:historyTimeToLive="180"`, input `inkomen` (`integer`), output `toeslag` (`boolean`): `< 30000` → `true`, `>= 30000` → `false`.
+- [x] **Step 2:** `author-deploy.spec.ts`, `as an author, a DMN deploys untenanted and evaluates`: token from `e2eToken`; `POST /v1/dmns/deploy` with `Authorization: Bearer …` → 200 with a `deploymentId` (message: the body); evaluate untenanted `inkomen 29999` → `toeslag true`, `30000` → `false`, exact; the same deploy without a token is the signed-out test deploy path, not checked here.
+- [x] **Step 3:** `deploy-fixtures.spec.ts`, `the e2e fixture bundle deploys to the run's engine`: run `node ../../scripts/deploy-e2e-fixtures.mjs` with `LDE_URL http://localhost:3101`, `KEYCLOAK_URL`, `LDE_E2E_USERNAME`/`LDE_E2E_PASSWORD`/`LDE_E2E_CLIENT_SECRET` from `keycloakCredentials`, `TTL_EDITOR_REPO` passed through; expect exit 0, output as the message; test timeout 5 minutes.
+- [x] **Step 4: The owner runs** `E2E_OPERATON_USERNAME=… E2E_OPERATON_PASSWORD=… E2E_KEYCLOAK_PASSWORD=… E2E_KEYCLOAK_CLIENT_SECRET=… npm run test:e2e -w @linked-data-explorer/e2e` after the one-time edit. Expected: all pass.
 
 ### Task 5: CI, the records, the pull request
 
 **Files:** Modify `.github/workflows/e2e.yml`, `SECURITY-PIPELINE.md`, `packages/e2e/README.md`.
 
-- [ ] **Step 1:** In the job: check out `open-regels/ttl-editor` at the pinned commit into `ttl-editor/` (`persist-credentials: false`); a `Start Keycloak` step (`docker run -d --name keycloak -p 8080:8080 -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false -v "$PWD/packages/e2e/keycloak:/opt/keycloak/data/import:ro" <image> start-dev --import-realm`); `Wait for Keycloak` (180 s deadline loop on the realm's well-known); the journeys step gets `E2E_KEYCLOAK_PASSWORD`, `E2E_KEYCLOAK_CLIENT_SECRET` (the realm's throwaway values, plain) and `TTL_EDITOR_REPO`; on failure, `docker logs keycloak` before the upload.
-- [ ] **Step 2:** `SECURITY-PIPELINE.md`: the Keycloak image in the container table; the ttl-editor checkout as a pinned commit of a sibling repository; the throwaway values in the workflow and realm.
-- [ ] **Step 3:** zizmor 1.29.0 offline, `check-supply-chain`, root `lint`, e2e `typecheck` and `check-format`, `test:support`. Expected: clean.
+- [x] **Step 1:** In the job: check out `open-regels/ttl-editor` at the pinned commit into `ttl-editor/` (`persist-credentials: false`); a `Start Keycloak` step (`docker run -d --name keycloak -p 8080:8080 -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false -v "$PWD/packages/e2e/keycloak:/opt/keycloak/data/import:ro" <image> start-dev --import-realm`); `Wait for Keycloak` (180 s deadline loop on the realm's well-known); the journeys step gets `E2E_KEYCLOAK_PASSWORD`, `E2E_KEYCLOAK_CLIENT_SECRET` (the realm's throwaway values, plain) and `TTL_EDITOR_REPO`; on failure, `docker logs keycloak` before the upload.
+- [x] **Step 2:** `SECURITY-PIPELINE.md`: the Keycloak image in the container table; the ttl-editor checkout as a pinned commit of a sibling repository; the throwaway values in the workflow and realm.
+- [x] **Step 3:** zizmor 1.29.0 offline, `check-supply-chain`, root `lint`, e2e `typecheck` and `check-format`, `test:support`. Expected: clean.
 - [ ] **Step 4:** Commit (ask), push, open the pull request (`Refs #424`, part 2 of 3); CI green. Then, with the owner's yes: rename the job to `E2E` and change ruleset `21794157`'s required check in the same step; the failure demo and its revert.

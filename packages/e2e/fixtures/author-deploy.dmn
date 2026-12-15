@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" id="E2E_AuthorDeploy_Definitions" name="E2E author deploy check" namespace="https://linked-data-explorer.open-regels.nl/e2e">
+  <decision id="E2E_AuthorDeploy_Check" name="E2E author deploy check" camunda:historyTimeToLive="180">
+    <decisionTable id="E2E_AuthorDeploy_Table" hitPolicy="UNIQUE">
+      <input id="Input_inkomen" label="Inkomen">
+        <inputExpression id="InputExpression_inkomen" typeRef="integer">
+          <text>inkomen</text>
+        </inputExpression>
+      </input>
+      <output id="Output_toeslag" label="Toeslag" name="toeslag" typeRef="boolean" />
+      <rule id="Rule_onder">
+        <inputEntry id="Entry_onder"><text>&lt; 30000</text></inputEntry>
+        <outputEntry id="Output_onder"><text>true</text></outputEntry>
+      </rule>
+      <rule id="Rule_boven">
+        <inputEntry id="Entry_boven"><text>&gt;= 30000</text></inputEntry>
+        <outputEntry id="Output_boven"><text>false</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

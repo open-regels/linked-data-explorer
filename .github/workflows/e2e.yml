@@ -50,6 +50,32 @@ jobs:
         with:
           persist-credentials: false
 
+      # The job's own Keycloak (#424, part 2), with the CI realm: realm ronl,
+      # role lde-author, the app clients and the lde-e2e account, throwaway
+      # credentials. A docker run step, not a service: a service container
+      # cannot take start-dev --import-realm or a mounted file. Started early so
+      # it boots during the install. Same image and digest as
+      # ronl-business-api's docker-compose.yml; KC_HOSTNAME=localhost, as there,
+      # so the token issuer is http://localhost:8080/realms/ronl.
+      - name: Start Keycloak
+        run: >-
+          docker run -d --name keycloak -p 8080:8080
+          -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false
+          -v "$GITHUB_WORKSPACE/packages/e2e/keycloak:/opt/keycloak/data/import:ro"
+          quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+          start-dev --import-realm
+
+      # e2e:deploy-fixtures reads one decision from the TTL editor
+      # (examples/organizations/toeslagen/). A pinned commit, read-only, so a
+      # ttl-editor change reaches this job only through a pull request here.
+      - name: Checkout the TTL editor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: open-regels/ttl-editor
+          ref: 6fd0740eb191d70ff37ea1fa8631ea7987dd434f
+          path: ttl-editor
+          persist-credentials: false
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -88,10 +114,32 @@ jobs:
           echo "::error::Operaton did not answer on :8081 within 120 s"
           exit 1
 
+      - name: Wait for Keycloak
+        # The realm import runs at start-up; the realm answers once it is done.
+        timeout-minutes: 4
+        run: |
+          end=$((SECONDS + 180))
+          while [ "$SECONDS" -lt "$end" ]; do
+            if curl -fsS --max-time 2 -o /dev/null http://localhost:8080/realms/ronl/.well-known/openid-configuration; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Keycloak's realm ronl did not answer on :8080 within 180 s"
+          exit 1
+
       - name: Run the journeys
         env:
           CI: "true"
+          # The CI realm's throwaway values (packages/e2e/keycloak/), not secrets.
+          E2E_KEYCLOAK_PASSWORD: ci-only-lde-e2e-password
+          E2E_KEYCLOAK_CLIENT_SECRET: ci-only-lde-e2e-client-secret
+          TTL_EDITOR_REPO: ttl-editor
         run: npm run test:e2e --workspace=@linked-data-explorer/e2e
+
+      - name: Keycloak's log
+        if: ${{ failure() }}
+        run: docker logs keycloak 2>&1 | tail -200
 
       - name: Upload the report
         if: ${{ failure() }}
