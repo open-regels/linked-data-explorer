@@ -126,7 +126,7 @@ runs:
         "$wait" Operaton 120 lde-operaton \
           curl -fsS --max-time 2 "http://localhost:$OPERATON_PORT/engine-rest/version"
         "$wait" "Keycloak's realm ronl" 180 lde-keycloak \
-          curl -fsS --max-time 2 http://localhost:8080/realms/ronl-missing/.well-known/openid-configuration
+          curl -fsS --max-time 2 http://localhost:8080/realms/ronl/.well-known/openid-configuration
         if [ "$POSTGRES" = true ]; then
           # -h: the entrypoint's first, socket-only server would answer too early.
           "$wait" Postgres 60 lde-postgres \
