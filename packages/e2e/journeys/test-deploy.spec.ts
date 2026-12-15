@@ -36,7 +36,7 @@ test('signed out, a DMN deploys to TestOnly and evaluates there', async ({ reque
 
   for (const [leeftijd, categorie] of [
     [17, 'minderjarig'],
-    [18, 'minderjarig'],
+    [18, 'volwassen'],
   ] as const) {
     const res = await evaluate(leeftijd);
     expect(res.status(), await res.text()).toBe(200);
