@@ -7,7 +7,7 @@ name: E2E
 # that backend (packages/e2e/scripts/build-apps.mjs).
 #
 # Trigger: every pull request into acc, with no paths filter. A backend change
-# can break a journey as surely as a frontend one, and `E2E (signed out)` is
+# can break a journey as surely as a frontend one, and `E2E` is
 # a required check in the "acc supply-chain gate" ruleset: a
 # required check that no trigger produces wedges a pull request permanently
 # (zizmor.yml explains the shape at length). Deploys run on the push to acc after the merge, so failing
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   e2e:
-    name: E2E (signed out)
+    name: E2E
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -36,7 +36,6 @@ jobs:
     # harness's default, the same as the RBA stack's ronl-operaton locally.
     # Authentication is off, Operaton's default: the container lives only for
     # this job. Same image and digest as ronl-business-api's docker-compose.yml.
-    # The job keeps its name: "E2E (signed out)" is a required check on acc.
     services:
       operaton:
         image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
