@@ -50,7 +50,10 @@ What that needs:
   `http://localhost:3101`): RBA's Keycloak insists on `localhost`, and the
   silent check-sso after the popup needs the app and Keycloak on the same site.
 - **The owner adds `http://localhost:4173`** to the local `linked-data-explorer`
-  client once, with RBA's `scripts/keycloak-add-lde-clients.sh`.
+  client once, in the Keycloak admin console (Valid redirect URIs and Web
+  origins), keeping what is there. Not RBA's `keycloak-add-lde-clients.sh`: it
+  sets exactly one origin and would drop `http://localhost:3000`. Done by the
+  owner on 15 December 2026.
 - **Credentials from the shell only:** `E2E_KEYCLOAK_PASSWORD` (user
   `lde-e2e`) and `E2E_KEYCLOAK_CLIENT_SECRET` (client `lde-e2e`, for
   `e2e:deploy-fixtures`). In CI the job sets them to the realm's throwaway
