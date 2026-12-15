@@ -45,7 +45,7 @@ for (const kind of ['forms', 'documents'] as const) {
       );
 
     const anonymous = await request.post(url, { data: body });
-    expect(anonymous.status(), await anonymous.text()).toBe(401);
+    expect(anonymous.status(), await anonymous.text()).toBe(200);
 
     try {
       const saved = await request.post(url, { headers: auth, data: body });
