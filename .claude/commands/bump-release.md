@@ -185,6 +185,16 @@ Then:
    to be verbatim) and `details` as 1–3 paragraphs at the same technical
    depth as the commit body. Strip any `Co-Authored-By` / `Claude-Session`
    trailer lines.
+
+   **Never name a tier hostname in an entry's text**:
+   `acc.backend.linkeddata.open-regels.nl`, `backend.linkeddata.open-regels.nl`,
+   `acc.keycloak.open-regels.nl`, `keycloak.open-regels.nl`,
+   `acc.cpsv-editor.open-regels.nl` or `cpsv-editor.open-regels.nl`. The
+   changelog is bundled into the frontend, and the frontend deploy workflows
+   refuse a bundle that contains one of them
+   (`scripts/runtime-config.mjs --check-dist --forbid`). Name the tier instead,
+   for example "the acceptance backend".
+
 4. Order `commits` **descending** — most recent first.
 5. Determine `scope` per step 2 below. Set `status: "Upcoming"`.
 6. **Show the drafted entry to the user and get confirmation before adding

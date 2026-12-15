@@ -3092,7 +3092,7 @@
           "subject": "Warn that CORS_ORIGIN app settings replace rather than append (#145)",
           "details": [
             "The comment added with the #145 fix showed the app-setting command with a literal \"...\" standing in for the current allowlist. That reads as an abbreviation rather than as a warning, and `az webapp config appsettings set` replaces the whole value rather than appending to it, so running the line as written -- or reconstructing the list from the local default below it -- drops every origin it does not name.",
-            "Reading the acceptance value while applying the documentation-site origins showed the hazard is worse than assumed. The deployed acceptance list held four origins, not the eight in this file, and one of them -- https://acc.cpsv-editor.open-regels.nl -- appears nowhere in the repository. It is not in .env.example, not in any workflow, and there is no Bicep, Terraform or ARM to hold it; none of the azure-*.yml workflows sets app settings at all. Each App Service application setting is therefore the only copy of its own allowlist, and this file is a local development list that was never a template for the deployed tiers.",
+            "Reading the acceptance value while applying the documentation-site origins showed the hazard is worse than assumed. The deployed acceptance list held four origins, not the eight in this file, and one of them -- the acceptance CPSV Editor's origin -- appears nowhere in the repository. It is not in .env.example, not in any workflow, and there is no Bicep, Terraform or ARM to hold it; none of the azure-*.yml workflows sets app settings at all. Each App Service application setting is therefore the only copy of its own allowlist, and this file is a local development list that was never a template for the deployed tiers.",
             "The comment now says so, and gives the read-then-write form that cannot retype the value, with a guard refusing to write when the read comes back empty. Losing an origin this way is silent -- no error, no failing test, just a partner site whose browser calls stop working."
           ]
         },
@@ -6868,8 +6868,8 @@
           "icon": "🏗️",
           "iconColor": "amber",
           "items": [
-            "Production backend deployed to backend.linkeddata.open-regels.nl",
-            "Acceptance backend deployed to acc.backend.linkeddata.open-regels.nl",
+            "Production backend deployed to its own production host",
+            "Acceptance backend deployed to its own acceptance host",
             "Azure App Service (Node.js 22) for both backend environments",
             "Azure Static Web Apps for frontend (both environments)",
             "Custom domain configuration with HTTPS for all endpoints",
