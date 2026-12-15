@@ -25,7 +25,7 @@ test('as an author, a DMN deploys untenanted and evaluates', async ({ request })
   expect((await deploy.json()).data.deploymentId).toEqual(expect.any(String));
 
   for (const [inkomen, toeslag] of [
-    [29999, false],
+    [29999, true],
     [30000, false],
   ] as const) {
     const res = await request.post(`${BACKEND}/v1/dmns/evaluate/${KEY}`, {
