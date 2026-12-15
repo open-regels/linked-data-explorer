@@ -3,6 +3,7 @@ import path from 'path';
 import { loadEnv } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 import { cspPlugin } from './vite/cspPlugin';
 
 export default defineConfig(({ mode, command }) => {
@@ -26,6 +27,12 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
+      // Serves /config.js in dev and emits it into dist/, from the VITE_ settings.
+      // Registered in every command, Vitest's included: it computes nothing until
+      // a request or a build, so the test mode needs no settings.
+      runtimeConfigPlugin({
+        descriptor: loadDescriptor(path.resolve(__dirname, 'runtime-config.json')),
+      }),
       ...(command === 'build' ? [cspPlugin(env.VITE_BACKEND_URL, env.VITE_KEYCLOAK_URL)] : []),
     ],
     build: {
@@ -41,7 +48,8 @@ export default defineConfig(({ mode, command }) => {
       environment: 'node',
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
-      exclude: [...configDefaults.exclude],
+      // scripts/*.test.mjs are self-contained node scripts, run by 'npm test' before Vitest.
+      exclude: [...configDefaults.exclude, 'scripts/**'],
       coverage: {
         provider: 'v8',
         include: ['src/**/*.{ts,tsx}'],

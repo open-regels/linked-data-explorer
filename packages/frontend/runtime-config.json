@@ -1,0 +1,20 @@
+{
+  "global": "__LDE_CONFIG__",
+  "settings": [
+    { "key": "backendUrl", "variable": "BACKEND_URL", "type": "url" },
+    { "key": "keycloakUrl", "variable": "KEYCLOAK_URL", "type": "url" },
+    {
+      "key": "keycloakRealm",
+      "variable": "KEYCLOAK_REALM",
+      "type": "name",
+      "default": "ronl"
+    },
+    {
+      "key": "keycloakClientId",
+      "variable": "KEYCLOAK_CLIENT_ID",
+      "type": "name",
+      "default": "linked-data-explorer"
+    },
+    { "key": "cpsvEditorUrl", "variable": "CPSV_EDITOR_URL", "type": "url" }
+  ]
+}
