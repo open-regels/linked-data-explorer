@@ -377,3 +377,24 @@ describe('e2e-fixtures sync', () => {
     expectToMatchOperation(res, 'get', '/health');
   });
 });
+
+describe('GET /v1/health/ready (#422)', () => {
+  it('answers 200 with status, version and build, and calls nothing', async () => {
+    mockHealthCheck.mockRejectedValue(new Error('TriplyDB down'));
+    mockAxiosGet.mockRejectedValue(new Error('Operaton down'));
+
+    const res = await request(makeApp()).get('/v1/health/ready');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      status: 'ready',
+      version: packageJson.version,
+      build: TRACKED_BUILD,
+    });
+    expect(res.headers['api-version']).toBe(packageJson.version);
+    expect(mockHealthCheck).not.toHaveBeenCalled();
+    expect(mockAxiosGet).not.toHaveBeenCalled();
+    expect(mockGetLayerStatus).not.toHaveBeenCalled();
+    expectToMatchOperation(res, 'get', '/health/ready');
+  });
+});

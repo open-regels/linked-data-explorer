@@ -17,6 +17,19 @@ const router = Router();
 import packageJson from '../../package.json';
 
 /**
+ * GET /v1/health/ready
+ *
+ * Readiness for CI and container probes (#422): 200 as soon as the process
+ * serves requests, which is after its database migrations, because
+ * startServer() runs them before listen(). Makes no outbound call, so it does
+ * not flip when TriplyDB or Operaton is down; GET /v1/health reports those.
+ */
+router.get('/ready', (_req: Request, res: Response) => {
+  res.set('API-Version', packageJson.version);
+  res.json({ status: 'ready', version: packageJson.version, build: getBuildInfo() });
+});
+
+/**
  * Health check endpoint - Compliant with Dutch Government API Design Rules
  *
  * GET /v1/health

@@ -95,6 +95,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: getReadiness
+      tags: [Health & monitoring]
+      summary: 'Readiness: the backend serves requests'
+      description: >-
+        200 once the process listens, which is after its database migrations.
+        Makes no outbound call: TriplyDB, Operaton and the database are not
+        checked, so a CI job or a container readiness probe can wait on it
+        without those services. `GET /health` reports the dependencies.
+        https://github.com/open-regels/linked-data-explorer/issues/422.
+      responses:
+        '200':
+          description: Ready.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+              examples:
+                ready:
+                  value:
+                    {
+                      status: ready,
+                      version: '2026.12.3',
+                      build:
+                        {
+                          sha: 56c9605c68e9a1b2c3d4e5f60718293a4b5c6d7e,
+                          shortSha: 56c9605,
+                          run: '412',
+                          isTracked: true,
+                          label: 'build 56c9605 · #412',
+                        },
+                    }
   /openapi.json:
     get:
       operationId: getOpenApiDescription
@@ -6175,6 +6211,19 @@ components:
         error:
           type: string
           description: Present only when status is unhealthy.
+    Ready:
+      type: object
+      description: The readiness answer of `GET /health/ready` (#422).
+      required: [status, version, build]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        version:
+          type: string
+          description: Release version; the same value as the API-Version header.
+        build:
+          $ref: '#/components/schemas/BuildInfo'
     BuildInfo:
       type: object
       description: >-

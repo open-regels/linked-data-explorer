@@ -1,0 +1,20 @@
+{
+  "name": "@linked-data-explorer/e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Browser journeys against the built frontend and backend (#423).",
+  "scripts": {
+    "test:e2e": "node scripts/build-apps.mjs && playwright test",
+    "test:support": "node --test support/*.test.ts",
+    "install:browser": "playwright install --with-deps chromium",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "check-format": "prettier --check ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "prettier": "^3.10.1",
+    "typescript": "~5.9.3"
+  }
+}

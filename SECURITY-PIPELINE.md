@@ -22,8 +22,8 @@ release cannot reach this repository merely by being published.
 
 ## What is pinned
 
-Every action reference in every workflow in `.github/workflows/` (fifteen on
-3 December 2026) is a 40-character commit hash with
+Every action reference in every workflow in `.github/workflows/` (sixteen on
+14 December 2026) is a 40-character commit hash with
 its human-readable version in a trailing comment. The comment is not decoration:
 a digest nobody can read is a pin nobody will maintain, and Renovate moves the
 two together.
@@ -37,9 +37,9 @@ two together.
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
 | `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1` | v0.9.2           |
 
-`zizmor 1.29.0` reports **0 findings** across all fifteen workflows (offline, as
+`zizmor 1.29.0` reports **0 findings** across all sixteen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
-3 December 2026).
+14 December 2026).
 
 **Tools pinned outside `uses:`.** Three tools are pinned by a version argument or
 input rather than by a `uses:` digest. None appears in the table above, which
@@ -52,6 +52,26 @@ through the action's input (see §4).
 | zizmor   | `version: '1.29.0'` input to `zizmor-action`       | `zizmor.yml`  | Renovate, as `ghcr.io/zizmorcore/zizmor`, §4 |
 | renovate | `npx --package renovate@44.50.3` for the validator | `zizmor.yml`  | by hand                                      |
 | semgrep  | `pip install semgrep==1.176.1` into a venv         | `semgrep.yml` | by hand                                      |
+
+**Container images.** One action, `.github/actions/lde-stack` (#425), starts
+three containers for `e2e.yml` and for other repositories' CI, each pinned by
+digest with its version in the tag:
+
+| Image                            | Pinned at                                                                 | Where                  |
+| -------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
+| `operaton/operaton:2.1.5`        | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
+| `quay.io/keycloak/keycloak:23.0` | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
+| `postgres:16-alpine`             | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
+
+All three are the digests `ronl-business-api`'s `docker-compose.yml` runs
+(`ronl-operaton`, its Keycloak and `ronl-postgres`), so CI and a local run use
+the same builds. The action starts them with `docker run`, because a composite
+action cannot declare job services (and Keycloak needs `start-dev
+--import-realm` and a mounted realm in any case). Renovate sees none of them:
+its `github-actions` manager reads job `services` images, not images in a
+`run:` step. They are bumped by hand, each together with RBA's compose file.
+`check-supply-chain` checks the workflows' `uses:` pins; the action uses no
+other action, so it adds nothing there.
 
 `semgrep.yml` is the Semgrep Code and Supply Chain scan. Supply Chain covers the
 `package-lock.json` tree, which nothing above does: this page pins what the
@@ -224,6 +244,48 @@ Renovate's `github-actions` manager reads a versioned `runs-on` label as a
 do for `ubuntu-latest`. So a newer Ubuntu release should arrive as a Renovate
 update rather than by hand. Confirm on the Dependency Dashboard (#36) that
 `ubuntu-24.04` is listed before relying on that.
+
+### 7. Chromium and its system packages in `e2e.yml`
+
+The signed-out journeys (#423) run in a browser that `playwright install
+--with-deps chromium` (the workspace's `install:browser` script) downloads in the job. The browser build is fixed by the
+locked `@playwright/test` version: each Playwright release names the exact
+Chromium build it drives and fetches that one, so a lockfile change is the only
+way it moves. The system libraries `--with-deps` installs through `apt` are not
+pinned: they are whatever Ubuntu 24.04's archive serves that day, like the
+runner image above. They run only inside the test job, which has
+`contents: read` and no secrets, and nothing they touch is deployed.
+
+Since #424 the same job starts its own Operaton (pinned above; a service
+container until #425, now the stack action) and the journeys deploy to it and evaluate on it. It has authentication
+off and lives only for the job; the harness refuses any engine that is not on
+the runner, so no run reaches `operaton.open-regels.nl` or ACC's engine.
+
+Since #424's part 2 the job also starts its own Keycloak (pinned above) with
+the realm in `packages/e2e/keycloak/ronl-ci-realm.json`. That realm's user
+password and client secret are throwaway values, marked CI-only in the realm
+and read from it by the stack action's outputs: they open nothing outside the job's
+own container, and the file is never imported anywhere else. The harness
+refuses a Keycloak that is not on the runner.
+
+Since part 3 the job also starts its own Postgres (pinned above), database
+`lde_e2e`, with a throwaway password written in plain text in `e2e.yml` and
+the stack action; the
+container lives only for the job. The harness accepts no other database name
+and no host off the runner, so a run never writes to a development or
+production library.
+
+Since #425 a second job, `Stack action (backend)`, runs the action as the
+TTL editor and RBA will: with the backend built from the commit, then an
+author's deploy and evaluate against it. Same permissions (`contents: read`),
+no secrets. It is not a required check: it guards the action for its
+consumers, and `E2E` already covers the services. A consumer pins the action
+by commit SHA, which also fixes the backend it builds.
+
+The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
+(`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`
+reads from it. A pinned commit, not a branch: a ttl-editor change reaches
+this job only through a pull request here that moves the commit.
 
 ## Dependency audit, daily
 
@@ -460,14 +522,20 @@ here is enforced by being written down. It is written down because otherwise the
 only account of what gates `acc` and `main` lives in a settings page nobody reads
 until something is already stuck.
 
-| Ruleset                 | Id         | Ref               | Required checks                                                                                                                          | Merge methods |
-| ----------------------- | ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review` | merge only    |
-| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                          | merge only    |
+| Ruleset                 | Id         | Ref               | Required checks                                                                                                                                 | Merge methods |
+| ----------------------- | ---------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `acc supply-chain gate` | `21794157` | `refs/heads/acc`  | `audit`, `scan`, `deploy`, `Build and Deploy Frontend`, `Build and Deploy ROPA Site`, `Build and Deploy DSO Map Site`, `lockfile-review`, `E2E` | merge only    |
+| `main promotion gate`   | `22630654` | `refs/heads/main` | `audit`, `scan`                                                                                                                                 | merge only    |
 
 `audit` is `zizmor.yml`; `scan` is `semgrep.yml`, added to both on 2026-09-11.
 Both workflows trigger on `pull_request` with no branch or path filter, which is
 what makes them safe to require: neither can go missing on any base.
+
+`E2E` is `e2e.yml` (#423), added to the `acc` ruleset on 2026-12-14 after its
+first run on pull request #429, as `E2E (signed out)`. It was renamed `E2E` on
+2026-12-15 (#424), when the journeys began to sign in, and the ruleset's
+required check changed with it. It triggers on every pull request into `acc`
+with no paths filter, so it cannot go missing there.
 
 The build checks on `acc` make a red build or test run block a merge — a
 dependency pull request above all. Three were added for #119: the jobs of

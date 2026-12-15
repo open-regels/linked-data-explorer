@@ -1,0 +1,176 @@
+name: E2E
+
+# The signed-out browser journeys (#423): Playwright against the built frontend
+# and the built backend, both started inside the job by packages/e2e's
+# playwright.config.ts. Nothing deployed is touched: the backend runs with the
+# CI settings from packages/backend/README.md and the frontend build calls only
+# that backend (packages/e2e/scripts/build-apps.mjs).
+#
+# Trigger: every pull request into acc, with no paths filter. A backend change
+# can break a journey as surely as a frontend one, and `E2E` is
+# a required check in the "acc supply-chain gate" ruleset: a
+# required check that no trigger produces wedges a pull request permanently
+# (zizmor.yml explains the shape at length). Deploys run on the push to acc after the merge, so failing
+# here keeps a broken change from deploying.
+on:
+  pull_request:
+    branches:
+      - acc
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # The job's own database (#424, part 3); a throwaway password, CI-only. Set
+      # for the whole job: the support checks load the Playwright config, which
+      # refuses to load without it (packages/e2e/support/database.ts).
+      E2E_DATABASE_URL: postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # e2e:deploy-fixtures reads one decision from the TTL editor
+      # (examples/organizations/toeslagen/). A pinned commit, read-only, so a
+      # ttl-editor change reaches this job only through a pull request here.
+      - name: Checkout the TTL editor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: open-regels/ttl-editor
+          ref: 6fd0740eb191d70ff37ea1fa8631ea7987dd434f
+          path: ttl-editor
+          persist-credentials: false
+
+      # The job's own services (#424), started by the stack action that other
+      # repositories use too (#425): Operaton on 8081, auth off; Keycloak on
+      # 8080 with the CI realm; Postgres lde_e2e on 5432. Never a shared one
+      # (operaton.open-regels.nl, ACC). Not the backend: the harness builds and
+      # starts it from this pull request's code.
+      - name: Start the LDE stack
+        id: lde
+        uses: ./.github/actions/lde-stack
+        with:
+          postgres: "true"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Support checks
+        # The harness's engine settings and preflight, without Playwright.
+        run: npm run test:support --workspace=@linked-data-explorer/e2e
+
+      - name: Install Chromium
+        # The browser build is fixed by the locked @playwright/test version; the
+        # system packages --with-deps pulls through apt are not. Recorded as an
+        # exception in SECURITY-PIPELINE.md, "What is pinned".
+        # A workspace script, not npx: npx would fetch playwright from the
+        # registry if the locked bin were ever missing.
+        run: npm run install:browser --workspace=@linked-data-explorer/e2e
+
+      - name: Run the journeys
+        env:
+          CI: "true"
+          # The CI realm's throwaway values (packages/e2e/keycloak/), not secrets.
+          E2E_KEYCLOAK_PASSWORD: ${{ steps.lde.outputs.e2e-password }}
+          E2E_KEYCLOAK_CLIENT_SECRET: ${{ steps.lde.outputs.e2e-client-secret }}
+          TTL_EDITOR_REPO: ttl-editor
+        run: npm run test:e2e --workspace=@linked-data-explorer/e2e
+
+      - name: The services' logs
+        if: ${{ failure() }}
+        run: |
+          for c in lde-keycloak lde-operaton lde-postgres; do
+            echo "::group::$c"
+            docker logs --tail 200 "$c" 2>&1 || true
+            echo "::endgroup::"
+          done
+
+      - name: Upload the report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            packages/e2e/playwright-report/
+            packages/e2e/test-results/
+          retention-days: 7
+
+  # The action's backend path (#425), which the TTL editor and RBA use: the
+  # whole stack with the backend built from this commit, then an author's
+  # deploy and evaluate against it. Not a required check: it guards the action
+  # for its consumers; E2E above already covers the services.
+  stack-backend:
+    name: Stack action (backend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Start the LDE stack with its backend
+        id: lde
+        uses: ./.github/actions/lde-stack
+        with:
+          postgres: "true"
+          backend: "true"
+
+      - name: An author deploys and evaluates
+        env:
+          BACKEND: ${{ steps.lde.outputs.backend-url }}
+          KEYCLOAK: ${{ steps.lde.outputs.keycloak-url }}
+          E2E_USERNAME: ${{ steps.lde.outputs.e2e-username }}
+          E2E_PASSWORD: ${{ steps.lde.outputs.e2e-password }}
+          E2E_CLIENT_SECRET: ${{ steps.lde.outputs.e2e-client-secret }}
+        run: |
+          token=$(curl -fsS "$KEYCLOAK/realms/ronl/protocol/openid-connect/token" \
+            --data-urlencode grant_type=password --data-urlencode client_id=lde-e2e \
+            --data-urlencode "client_secret=$E2E_CLIENT_SECRET" \
+            --data-urlencode "username=$E2E_USERNAME" --data-urlencode "password=$E2E_PASSWORD" \
+            | jq -er .access_token)
+          jq -n --rawfile xml packages/e2e/fixtures/author-deploy.dmn \
+            '{xml: $xml, deploymentName: "stack-action-author-deploy", filename: "author-deploy.dmn"}' \
+            | curl -fsS -X POST "$BACKEND/v1/dmns/deploy" \
+                -H "authorization: Bearer $token" -H "content-type: application/json" --data @- \
+            | jq -e '.data.deploymentId'
+          curl -fsS -X POST "$BACKEND/v1/dmns/evaluate/E2E_AuthorDeploy_Check" \
+            -H "content-type: application/json" \
+            --data '{"variables":{"inkomen":{"value":29999,"type":"Integer"}}}' \
+            | jq -e '.[0].toeslag.value == true'
+
+      - name: The stack's logs
+        if: ${{ failure() }}
+        env:
+          BACKEND_LOG: ${{ steps.lde.outputs.backend-log }}
+        run: |
+          if [ -n "$BACKEND_LOG" ] && [ -f "$BACKEND_LOG" ]; then tail -200 "$BACKEND_LOG"; fi
+          for c in lde-keycloak lde-operaton lde-postgres; do
+            echo "::group::$c"
+            docker logs --tail 200 "$c" 2>&1 || true
+            echo "::endgroup::"
+          done
