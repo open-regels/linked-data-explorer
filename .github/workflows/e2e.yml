@@ -36,51 +36,11 @@ jobs:
       # for the whole job: the support checks load the Playwright config, which
       # refuses to load without it (packages/e2e/support/database.ts).
       E2E_DATABASE_URL: postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
-    # The job's own engine (#424): the journeys deploy to it and evaluate on it,
-    # never on a shared one (operaton.open-regels.nl, ACC). Host port 8081 is the
-    # harness's default, the same as the RBA stack's ronl-operaton locally.
-    # Authentication is off, Operaton's default: the container lives only for
-    # this job. Same image and digest as ronl-business-api's docker-compose.yml.
-    services:
-      operaton:
-        image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
-        ports:
-          - 8081:8080
-        env:
-          JAVA_OPTS: -Doperaton.bpm.run.example.enabled=false
-      # Same image and digest as ronl-business-api's docker-compose.yml
-      # (ronl-postgres). The backend's start-up migrations create the tables.
-      postgres:
-        image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
-        ports:
-          - 5432:5432
-        env:
-          POSTGRES_DB: lde_e2e
-          POSTGRES_USER: lde_e2e
-          POSTGRES_PASSWORD: ci-only-lde-e2e-db-password
-        options: >-
-          --health-cmd "pg_isready -U lde_e2e -d lde_e2e"
-          --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The job's own Keycloak (#424, part 2), with the CI realm: realm ronl,
-      # role lde-author, the app clients and the lde-e2e account, throwaway
-      # credentials. A docker run step, not a service: a service container
-      # cannot take start-dev --import-realm or a mounted file. Started early so
-      # it boots during the install. Same image and digest as
-      # ronl-business-api's docker-compose.yml; KC_HOSTNAME=localhost, as there,
-      # so the token issuer is http://localhost:8080/realms/ronl.
-      - name: Start Keycloak
-        run: >-
-          docker run -d --name keycloak -p 8080:8080
-          -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false
-          -v "$GITHUB_WORKSPACE/packages/e2e/keycloak:/opt/keycloak/data/import:ro"
-          quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
-          start-dev --import-realm
 
       # e2e:deploy-fixtures reads one decision from the TTL editor
       # (examples/organizations/toeslagen/). A pinned commit, read-only, so a
@@ -92,6 +52,17 @@ jobs:
           ref: 6fd0740eb191d70ff37ea1fa8631ea7987dd434f
           path: ttl-editor
           persist-credentials: false
+
+      # The job's own services (#424), started by the stack action that other
+      # repositories use too (#425): Operaton on 8081, auth off; Keycloak on
+      # 8080 with the CI realm; Postgres lde_e2e on 5432. Never a shared one
+      # (operaton.open-regels.nl, ACC). Not the backend: the harness builds and
+      # starts it from this pull request's code.
+      - name: Start the LDE stack
+        id: lde
+        uses: ./.github/actions/lde-stack
+        with:
+          postgres: "true"
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,50 +84,23 @@ jobs:
         # registry if the locked bin were ever missing.
         run: npm run install:browser --workspace=@linked-data-explorer/e2e
 
-      - name: Wait for Operaton
-        # The service starts with the job but is not ready for a while; give it
-        # at most 120 s. A deadline, not a count of tries: a port that accepts but
-        # answers slowly makes each try last longer, and the step's own timeout
-        # (kept above 120 s) would otherwise kill it before the error prints.
-        # The journeys' own preflight checks the engine again.
-        timeout-minutes: 3
-        run: |
-          end=$((SECONDS + 120))
-          while [ "$SECONDS" -lt "$end" ]; do
-            if curl -fsS --max-time 2 http://localhost:8081/engine-rest/version; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "::error::Operaton did not answer on :8081 within 120 s"
-          exit 1
-
-      - name: Wait for Keycloak
-        # The realm import runs at start-up; the realm answers once it is done.
-        timeout-minutes: 4
-        run: |
-          end=$((SECONDS + 180))
-          while [ "$SECONDS" -lt "$end" ]; do
-            if curl -fsS --max-time 2 -o /dev/null http://localhost:8080/realms/ronl/.well-known/openid-configuration; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "::error::Keycloak's realm ronl did not answer on :8080 within 180 s"
-          exit 1
-
       - name: Run the journeys
         env:
           CI: "true"
           # The CI realm's throwaway values (packages/e2e/keycloak/), not secrets.
-          E2E_KEYCLOAK_PASSWORD: ci-only-lde-e2e-password
-          E2E_KEYCLOAK_CLIENT_SECRET: ci-only-lde-e2e-client-secret
+          E2E_KEYCLOAK_PASSWORD: ${{ steps.lde.outputs.e2e-password }}
+          E2E_KEYCLOAK_CLIENT_SECRET: ${{ steps.lde.outputs.e2e-client-secret }}
           TTL_EDITOR_REPO: ttl-editor
         run: npm run test:e2e --workspace=@linked-data-explorer/e2e
 
-      - name: Keycloak's log
+      - name: The services' logs
         if: ${{ failure() }}
-        run: docker logs keycloak 2>&1 | tail -200
+        run: |
+          for c in lde-keycloak lde-operaton lde-postgres; do
+            echo "::group::$c"
+            docker logs --tail 200 "$c" 2>&1 || true
+            echo "::endgroup::"
+          done
 
       - name: Upload the report
         if: ${{ failure() }}
@@ -167,3 +111,66 @@ jobs:
             packages/e2e/playwright-report/
             packages/e2e/test-results/
           retention-days: 7
+
+  # The action's backend path (#425), which the TTL editor and RBA use: the
+  # whole stack with the backend built from this commit, then an author's
+  # deploy and evaluate against it. Not a required check: it guards the action
+  # for its consumers; E2E above already covers the services.
+  stack-backend:
+    name: Stack action (backend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Start the LDE stack with its backend
+        id: lde
+        uses: ./.github/actions/lde-stack
+        with:
+          postgres: "true"
+          backend: "true"
+
+      - name: An author deploys and evaluates
+        env:
+          BACKEND: ${{ steps.lde.outputs.backend-url }}
+          KEYCLOAK: ${{ steps.lde.outputs.keycloak-url }}
+          E2E_USERNAME: ${{ steps.lde.outputs.e2e-username }}
+          E2E_PASSWORD: ${{ steps.lde.outputs.e2e-password }}
+          E2E_CLIENT_SECRET: ${{ steps.lde.outputs.e2e-client-secret }}
+        run: |
+          token=$(curl -fsS "$KEYCLOAK/realms/ronl/protocol/openid-connect/token" \
+            --data-urlencode grant_type=password --data-urlencode client_id=lde-e2e \
+            --data-urlencode "client_secret=$E2E_CLIENT_SECRET" \
+            --data-urlencode "username=$E2E_USERNAME" --data-urlencode "password=$E2E_PASSWORD" \
+            | jq -er .access_token)
+          jq -n --rawfile xml packages/e2e/fixtures/author-deploy.dmn \
+            '{xml: $xml, deploymentName: "stack-action-author-deploy", filename: "author-deploy.dmn"}' \
+            | curl -fsS -X POST "$BACKEND/v1/dmns/deploy" \
+                -H "authorization: Bearer $token" -H "content-type: application/json" --data @- \
+            | jq -e '.data.deploymentId'
+          curl -fsS -X POST "$BACKEND/v1/dmns/evaluate/E2E_AuthorDeploy_Check" \
+            -H "content-type: application/json" \
+            --data '{"variables":{"inkomen":{"value":29999,"type":"Integer"}}}' \
+            | jq -e '.[0].toeslag.value == true'
+
+      - name: The stack's logs
+        if: ${{ failure() }}
+        env:
+          BACKEND_LOG: ${{ steps.lde.outputs.backend-log }}
+        run: |
+          if [ -n "$BACKEND_LOG" ] && [ -f "$BACKEND_LOG" ]; then tail -200 "$BACKEND_LOG"; fi
+          for c in lde-keycloak lde-operaton lde-postgres; do
+            echo "::group::$c"
+            docker logs --tail 200 "$c" 2>&1 || true
+            echo "::endgroup::"
+          done
