@@ -78,13 +78,19 @@ unnoticed.
     fails with that output.
 - **Harness:** `BACKEND_ENV.DATABASE_URL` is the checked URL (in place of
   `''`).
-- **Leftovers:** a new process always has process id `Process_1`, and the
-  server allows one per organisation (`PROCESS_ID_TAKEN`, 409). The BPMN
-  journey's first step deletes, through the API with an author token, every
-  stored process whose name starts with `E2E ` — leftovers of an earlier
-  failed run in the persistent local `lde_e2e`. Every name the journeys
-  create starts with `E2E `. The forms and documents journey deletes what it
-  creates in a `finally`.
+- **Leftovers:** the local `lde_e2e` persists between runs, so a failed run
+  can leave a process behind. Each new process already gets a fresh process
+  id (#171), so a leftover does not block the next save; it only clutters the
+  list. The BPMN journey's first step deletes, through the API with an author
+  token, every stored process whose name starts with `E2E ` and whose status
+  is not `e2e`. Every name the journeys create starts with `E2E `. The forms
+  and documents journey deletes what it creates in a `finally`. (Corrected
+  15 December 2026, while planning: the first version assumed every new
+  process had process id `Process_1`.)
+- **The fixture deploy now records:** with a database,
+  `POST /v1/dmns/process/deploy` also records the bundle's processes
+  (`recordDeployedBundle`, status `e2e`). The cleanup above never touches
+  status `e2e`; `deploy-fixtures.spec.ts` is unchanged.
 - **Traces:** the new journeys use the credentials, so they carry part 2's
   `test.use({ trace: process.env.CI ? 'retain-on-failure' : 'off' })`;
   `support/traces.test.ts` already enforces it.
