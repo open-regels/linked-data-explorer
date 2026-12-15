@@ -72,7 +72,7 @@ interface AssetsApiResponse {
  */
 async function fetchAssets(account: string, dataset: string, apiToken?: string): Promise<Asset[]> {
   // Use existing Vite environment variable with fallback
-  const backendUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
   const params = new URLSearchParams({ account, dataset });
 

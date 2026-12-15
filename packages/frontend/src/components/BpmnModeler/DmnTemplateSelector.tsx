@@ -5,7 +5,7 @@ import { getUserTemplates } from '../../services/userTemplateStorage';
 import { DmnModel } from '../../types';
 import ServiceLinks from '../ServiceLinks/ServiceLinks';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 interface DmnTemplateSelectorProps {
   endpoint: string;

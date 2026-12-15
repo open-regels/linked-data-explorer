@@ -7,7 +7,7 @@ import { cspPlugin } from './vite/cspPlugin';
 
 export default defineConfig(({ mode, command }) => {
   // Only meaningful for `vite build`: dev serves no staticwebapp.config.json,
-  // and `mode` there is always 'development' regardless of VITE_API_BASE_URL.
+  // and `mode` there is always 'development' regardless of VITE_BACKEND_URL.
   //
   // __dirname (this file's own directory, packages/frontend), not
   // process.cwd(): Vite's own envDir defaults to the config file's
@@ -26,7 +26,7 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
-      ...(command === 'build' ? [cspPlugin(env.VITE_API_BASE_URL, env.VITE_KEYCLOAK_URL)] : []),
+      ...(command === 'build' ? [cspPlugin(env.VITE_BACKEND_URL, env.VITE_KEYCLOAK_URL)] : []),
     ],
     build: {
       chunkSizeWarningLimit: 1000,

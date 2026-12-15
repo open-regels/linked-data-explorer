@@ -44,7 +44,7 @@ import PhaseMarkerSelector from './PhaseMarkerSelector';
 import ProcessPhasesEditor from './ProcessPhasesEditor';
 import ronlModdleDescriptor from './ronlModdleDescriptor.json';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /** One colour per phase, by its position in the set (#242). */
 const PHASE_COLOURS = [

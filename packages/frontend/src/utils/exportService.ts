@@ -12,7 +12,7 @@ import { ChainExportData, ExportFormat, ExportOptions, ExportResult } from '../t
 import { generateFilename, getFormatById } from './exportFormats';
 
 // Get API base URL from environment
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /**
  * Download a blob as a file

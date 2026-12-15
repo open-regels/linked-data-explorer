@@ -1,7 +1,7 @@
 import { ChainPreset } from '../types/chainBuilder.types';
 import { getProblemDetail } from '../utils/problem';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 export interface ChainTemplate extends ChainPreset {
   type: 'sequential' | 'drd'; // NEW: Distinguish between semantic chains and DRDs

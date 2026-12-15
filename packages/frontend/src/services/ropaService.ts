@@ -3,7 +3,7 @@ import { authProblemMessage } from '../utils/authProblem';
 import { getProblemDetail } from '../utils/problem';
 import { authHeaders } from './auth';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /** Reads the RFC 9457 `detail` from a failed response, falling back to the
  *  bare status when the body isn't (parseable) problem+json. */

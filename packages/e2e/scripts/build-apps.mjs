@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { keycloakUrl } from '../support/keycloak.ts';
 
 export const FRONTEND_ENV = {
-  VITE_API_BASE_URL: 'http://localhost:3101',
+  VITE_BACKEND_URL: 'http://localhost:3101',
   VITE_KEYCLOAK_URL: keycloakUrl(process.env),
   VITE_CPSV_EDITOR_URL: 'http://127.0.0.1:9',
 };

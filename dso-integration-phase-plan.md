@@ -189,7 +189,7 @@ The questionnaire is extracted from `uitv:uitvoeringsregels`, not from the decis
       &activityUrn=<nl.imow-…>
       &fsRef=<functioneleStructuurRef>
   ```
-  - CPSV Editor fetches DMN XML from: `GET <backend>/v1/dso/toepasbare-regels/<dmnId>/dmn?env=<env>` (same backend both apps already share via `REACT_APP_BACKEND_URL` / `VITE_API_BASE_URL`)
+  - CPSV Editor fetches DMN XML from: `GET <backend>/v1/dso/toepasbare-regels/<dmnId>/dmn?env=<env>` (same backend both apps already share via `REACT_APP_BACKEND_URL` / `VITE_BACKEND_URL`)
   - `VITE_CPSV_EDITOR_URL` configured per environment (dev `http://localhost:3002`, acc `https://acc.cpsv-editor.open-regels.nl`, prod `https://cpsv-editor.open-regels.nl`)
 - **Pending (CPSV Editor chat):** consume the `dsoImport=dmn` params — fetch the DMN, prefill DMNTab + Service/Organization tabs from the DSO metadata, then deploy + publish through the existing pipeline.
 

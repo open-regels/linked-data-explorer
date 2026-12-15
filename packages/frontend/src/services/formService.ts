@@ -2,7 +2,7 @@ import { FormSchema } from '../types';
 import { authHeaders, getAuthState } from './auth';
 
 const STORAGE_KEY = 'linkedDataExplorer_formSchemas';
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 export class FormService {
   static getForms(): FormSchema[] {

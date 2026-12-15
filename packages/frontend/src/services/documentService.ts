@@ -2,7 +2,7 @@ import { DocumentTemplate } from '../types/document.types';
 import { authHeaders, getAuthState } from './auth';
 
 const STORAGE_KEY = 'linkedDataExplorer_documentTemplates';
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 export class DocumentService {
   static getTemplates(): DocumentTemplate[] {

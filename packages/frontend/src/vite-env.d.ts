@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_API_BASE_URL: string;
+  readonly VITE_BACKEND_URL: string;
   // Base URL of the CPSV Editor, used for the DSO → DMN publish handoff deep-link.
   readonly VITE_CPSV_EDITOR_URL: string;
   // Keycloak serving realm ronl, for sign-in (#163).

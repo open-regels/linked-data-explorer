@@ -26,7 +26,7 @@ export const executeSparqlQuery = async (
   endpoint: string,
   query: string
 ): Promise<SparqlResponse> => {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+  const apiBaseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
   const response = await fetch(`${apiBaseUrl}/v1/triplydb/query`, {
     method: 'POST',
     headers: {

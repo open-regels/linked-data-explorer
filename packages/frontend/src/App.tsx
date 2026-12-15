@@ -80,7 +80,7 @@ const App: React.FC = () => {
   const [newEndpointUrl, setNewEndpointUrl] = useState('');
   const [selectedLibraryQuery, setSelectedLibraryQuery] = useState<string | null>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+  const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
   // By now DsoExplorer has been mounted with the link. Drop it, so that neither a
   // reload nor coming back to the DSO Explorer applies it again.

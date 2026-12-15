@@ -6,7 +6,7 @@ import { BpmnService } from '../../services/bpmnService';
 import { FormService } from '../../services/formService';
 import { DataCategory, RopaPersonalDataField, RopaRecord } from '../../types/ropa.types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 const DATA_CATEGORIES: DataCategory[] = [
   'identity',

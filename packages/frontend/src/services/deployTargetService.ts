@@ -11,7 +11,7 @@
  * again, so the modal names the target once the backend is reachable.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 let cached: Promise<string | null> | null = null;
 
