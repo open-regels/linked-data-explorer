@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" id="E2E_TestDeploy_Definitions" name="E2E test deploy check" namespace="https://linked-data-explorer.open-regels.nl/e2e">
+  <decision id="E2E_TestDeploy_Check" name="E2E test deploy check" camunda:historyTimeToLive="180">
+    <decisionTable id="E2E_TestDeploy_Table" hitPolicy="UNIQUE">
+      <input id="Input_leeftijd" label="Leeftijd">
+        <inputExpression id="InputExpression_leeftijd" typeRef="integer">
+          <text>leeftijd</text>
+        </inputExpression>
+      </input>
+      <output id="Output_categorie" label="Categorie" name="categorie" typeRef="string" />
+      <rule id="Rule_minderjarig">
+        <inputEntry id="Entry_minderjarig"><text>&lt; 18</text></inputEntry>
+        <outputEntry id="Output_minderjarig"><text>"minderjarig"</text></outputEntry>
+      </rule>
+      <rule id="Rule_volwassen">
+        <inputEntry id="Entry_volwassen"><text>&gt;= 18</text></inputEntry>
+        <outputEntry id="Output_volwassen"><text>"volwassen"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

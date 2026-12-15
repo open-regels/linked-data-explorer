@@ -53,6 +53,19 @@ through the action's input (see §4).
 | renovate | `npx --package renovate@44.50.3` for the validator | `zizmor.yml`  | by hand                                      |
 | semgrep  | `pip install semgrep==1.176.1` into a venv         | `semgrep.yml` | by hand                                      |
 
+**Container images.** One workflow starts a container, pinned by digest with
+its version in the tag:
+
+| Image                     | Pinned at                                                                 | Where     |
+| ------------------------- | ------------------------------------------------------------------------- | --------- |
+| `operaton/operaton:2.1.5` | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `e2e.yml` |
+
+It is the same digest `ronl-business-api`'s `docker-compose.yml` runs as
+`ronl-operaton`, so CI and a local run use the same engine build. Renovate's
+`github-actions` manager reads a job's `services` images; confirm it is listed
+on the Dependency Dashboard before relying on that, and move it together with
+RBA's compose file.
+
 `semgrep.yml` is the Semgrep Code and Supply Chain scan. Supply Chain covers the
 `package-lock.json` tree, which nothing above does: this page pins what the
 pipeline _executes_, and the lockfile's integrity hashes pin what `npm ci`
@@ -235,6 +248,11 @@ way it moves. The system libraries `--with-deps` installs through `apt` are not
 pinned: they are whatever Ubuntu 24.04's archive serves that day, like the
 runner image above. They run only inside the test job, which has
 `contents: read` and no secrets, and nothing they touch is deployed.
+
+Since #424 the same job starts its own Operaton as a service container (pinned
+above) and the journeys deploy to it and evaluate on it. It has authentication
+off and lives only for the job; the harness refuses any engine that is not on
+the runner, so no run reaches `operaton.open-regels.nl` or ACC's engine.
 
 ## Dependency audit, daily
 

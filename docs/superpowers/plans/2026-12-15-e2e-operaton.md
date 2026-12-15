@@ -43,14 +43,14 @@
 
 - Produces: `operatonUrl(env: NodeJS.ProcessEnv): string` (normalised, no trailing slash; throws `Error` naming the URL when the host is not local), `operatonCredentials(env: NodeJS.ProcessEnv): { username: string; password: string }`.
 
-- [ ] **Step 1: Failing tests** in `support/operaton.test.ts` (`node:test` and `node:assert/strict`; Node 24 runs the TypeScript directly). They run outside Playwright on purpose: any Playwright run starts the harness servers and, after Task 2, the engine preflight, so these checks would need a signed-in engine:
+- [x] **Step 1: Failing tests** in `support/operaton.test.ts` (`node:test` and `node:assert/strict`; Node 24 runs the TypeScript directly). They run outside Playwright on purpose: any Playwright run starts the harness servers and, after Task 2, the engine preflight, so these checks would need a signed-in engine:
   - `the engine defaults to the local ronl-operaton`: `operatonUrl({})` → `'http://localhost:8081/engine-rest'`.
   - `a trailing slash is dropped`: `operatonUrl({ E2E_OPERATON_URL: 'http://127.0.0.1:8080/engine-rest/' })` → `'http://127.0.0.1:8080/engine-rest'`.
   - `an engine off this machine is refused`: for each of `https://operaton.open-regels.nl/engine-rest`, `http://localhost.example.com/engine-rest`, `http://127.0.0.2:8080/engine-rest`, `http://user@evil.example/engine-rest`: `expect(() => operatonUrl({ E2E_OPERATON_URL: u })).toThrow(/not on this machine/)`. `http://[::1]:8081/engine-rest` is accepted.
   - `engine credentials come only from E2E_ variables`: `BACKEND_ENV.OPERATON_USERNAME`/`OPERATON_PASSWORD` equal `process.env.E2E_OPERATON_USERNAME ?? ''` and `…PASSWORD ?? ''`; `BACKEND_ENV.OPERATON_BASE_URL === operatonUrl(process.env)`; `BACKEND_ENV.TEST_DEPLOY_ENABLED === 'true'`.
-- [ ] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (module not found / values differ).
-- [ ] **Step 3: Implement** `support/operaton.ts` (parse with `new URL`, compare `hostname` against the allowed set; a `username` part is refused) and wire `BACKEND_ENV`.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (module not found / values differ).
+- [x] **Step 3: Implement** `support/operaton.ts` (parse with `new URL`, compare `hostname` against the allowed set; a `username` part is refused) and wire `BACKEND_ENV`.
+- [x] **Step 4: Run** the same command. Expected: PASS.
 
 ### Task 2: the preflight
 
@@ -64,14 +64,14 @@
 - Consumes: `operatonUrl`, `operatonCredentials` (Task 1).
 - Produces: `checkOperaton(url: string, creds: { username: string; password: string }): Promise<void>` — resolves when `GET <url>/version` (basic auth when a username is set, 5 s timeout) answers 200 with JSON holding a `version`; otherwise throws.
 
-- [ ] **Step 1: Failing tests**, each against a throwaway `node:http` server on port 0, closed after:
+- [x] **Step 1: Failing tests**, each against a throwaway `node:http` server on port 0, closed after:
   - `an engine that is down stops the run`: `checkOperaton('http://127.0.0.1:9/engine-rest', …)` rejects with `/No Operaton answers at http:\/\/127\.0\.0\.1:9\/engine-rest/` and `/ronl-operaton/`.
   - `an engine that refuses the credentials stops the run`: server answers 401 → rejects with `/E2E_OPERATON_USERNAME/` and `/E2E_OPERATON_PASSWORD/`.
   - `something that is not Operaton stops the run`: server answers 404 HTML → rejects with `/not an Operaton/`.
   - `a running engine passes`: server answers 200 `{"version":"2.1.5"}` → resolves; with a username set, the server saw `Authorization: Basic <base64 user:pass>`.
-- [ ] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (`checkOperaton` not exported).
-- [ ] **Step 3: Implement** `checkOperaton`, and `global-setup.ts` that calls it with `operatonUrl(process.env)` and `operatonCredentials(process.env)`.
-- [ ] **Step 4: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: PASS.
+- [x] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: FAIL (`checkOperaton` not exported).
+- [x] **Step 3: Implement** `checkOperaton`, and `global-setup.ts` that calls it with `operatonUrl(process.env)` and `operatonCredentials(process.env)`.
+- [x] **Step 4: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: PASS.
 
 ### Task 3: the test deploy journey
 
@@ -84,14 +84,16 @@
 
 - Consumes: the harness backend on `http://127.0.0.1:3101` with `TEST_DEPLOY_ENABLED` (Task 1).
 
-- [ ] **Step 1: The fixture.** One decision `E2E_TestDeploy_Check`, hit policy `UNIQUE`, input `leeftijd` (`integer`), output `categorie` (`string`): `< 18` → `"minderjarig"`, `>= 18` → `"volwassen"`.
-- [ ] **Step 2: The journey** (`request` fixture, `baseURL` the backend), one test, `signed out, a DMN deploys to TestOnly and evaluates there`:
+- [x] **Step 1: The fixture.** One decision `E2E_TestDeploy_Check`, hit policy `UNIQUE`, input `leeftijd` (`integer`), output `categorie` (`string`): `< 18` → `"minderjarig"`, `>= 18` → `"volwassen"`.
+- [x] **Step 2: The journey** (`request` fixture, `baseURL` the backend), one test, `signed out, a DMN deploys to TestOnly and evaluates there`:
   - `GET /v1/dmns/deploy/options` → `data.testDeploy` is `{ enabled: true, tenantId: 'TestOnly', ttlHours: 48 }`.
   - `POST /v1/dmns/deploy` with the fixture's XML, `deploymentName: 'e2e-test-deploy'`, `filename: 'test-deploy.dmn'`, no `Authorization` → 200 and a `deploymentId`; the assertion message is the response body.
   - Evaluate with `?tenantId=TestOnly`: `leeftijd 17` → `[{ categorie: { value: 'minderjarig', type: 'String' } }]`; `leeftijd 18` → `volwassen` (exact `toEqual` on `value`).
   - Without `tenantId`, the same evaluate is not 200: the test copy does not answer an untenanted call.
-- [ ] **Step 3: Run** without an engine: `E2E_OPERATON_URL=http://127.0.0.1:9/engine-rest npm run test:e2e -w @linked-data-explorer/e2e`. Expected: the run stops in global setup with the "No Operaton answers" message; no journey runs.
-- [ ] **Step 4: The owner runs it** against `ronl-operaton`, with `E2E_OPERATON_USERNAME`/`E2E_OPERATON_PASSWORD` set: `npm run test:e2e -w @linked-data-explorer/e2e`. Expected: all journeys pass, the new one included. (The builder does not handle the engine's credentials.)
+- [x] **Step 3: Run** without an engine: `E2E_OPERATON_URL=http://127.0.0.1:9/engine-rest npm run test:e2e -w @linked-data-explorer/e2e`. Expected: the run stops in global setup with the "No Operaton answers" message; no journey runs.
+      **Deviation (15 December 2026):** the owner's first run failed with `ENGINE-22004 Unable to transform DMN resource`: the fixture lacked `camunda:historyTimeToLive`, which this Operaton requires. Added `180`, as `valid.dmn` and the backend's `dso.service.ts` do. The second run: 10 passed.
+
+- [x] **Step 4: The owner runs it** against `ronl-operaton`, with `E2E_OPERATON_USERNAME`/`E2E_OPERATON_PASSWORD` set: `npm run test:e2e -w @linked-data-explorer/e2e`. Expected: all journeys pass, the new one included. (The builder does not handle the engine's credentials.)
 
 ### Task 4: the CI engine and the records
 
@@ -99,7 +101,7 @@
 
 - Modify: `.github/workflows/e2e.yml`, `SECURITY-PIPELINE.md`
 
-- [ ] **Step 1:** In job `e2e`: `services.operaton` with the pinned image, `ports: ['8081:8080']`, `env` `JAVA_OPTS: -Doperaton.bpm.run.example.enabled=false` (authentication is off by default); a step `Support checks` (`npm run test:support -w @linked-data-explorer/e2e`) after `npm ci`; a step `Wait for Operaton` before the journeys: `curl` on `http://localhost:8081/engine-rest/version` until 200, at most 120 s, then fail. Job name unchanged.
-- [ ] **Step 2:** `SECURITY-PIPELINE.md`: the image in "What is pinned" (same digest as RBA's compose file), and in §7's neighbourhood a line that the engine is the job's own, authentication off, never a shared one.
-- [ ] **Step 3:** zizmor 1.29.0 offline on `.github/workflows/`, `npm run check-supply-chain`, `npm run typecheck -w @linked-data-explorer/e2e`, `npm run check-format -w @linked-data-explorer/e2e`, root `npm run lint`. Expected: clean.
+- [x] **Step 1:** In job `e2e`: `services.operaton` with the pinned image, `ports: ['8081:8080']`, `env` `JAVA_OPTS: -Doperaton.bpm.run.example.enabled=false` (authentication is off by default); a step `Support checks` (`npm run test:support -w @linked-data-explorer/e2e`) after `npm ci`; a step `Wait for Operaton` before the journeys: `curl` on `http://localhost:8081/engine-rest/version` until 200, at most 120 s, then fail. Job name unchanged.
+- [x] **Step 2:** `SECURITY-PIPELINE.md`: the image in "What is pinned" (same digest as RBA's compose file), and in §7's neighbourhood a line that the engine is the job's own, authentication off, never a shared one.
+- [x] **Step 3:** zizmor 1.29.0 offline on `.github/workflows/`, `npm run check-supply-chain`, `npm run typecheck -w @linked-data-explorer/e2e`, `npm run check-format -w @linked-data-explorer/e2e`, root `npm run lint`. Expected: clean.
 - [ ] **Step 4:** Commit (ask first), push, open the pull request (`Refs #424`, part 1 of 3); see `E2E (signed out)` pass with the new journey in its log. With the owner's yes: one commit that breaks an expected output, see the job fail with the report attached, and its revert.

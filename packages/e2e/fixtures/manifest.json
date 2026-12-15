@@ -20,6 +20,11 @@
       "file": "non-conforming.ttl",
       "source": "packages/backend/tests/fixtures/shacl/org-collision-fail.ttl",
       "shows": "Invalid in file mode: among others, the RONL Custom rule that a public organisation has at most one foaf:homepage."
+    },
+    {
+      "file": "test-deploy.dmn",
+      "source": "written for #424: one decision, E2E_TestDeploy_Check, used nowhere else",
+      "shows": "Deploys signed out to TestOnly; leeftijd 17 gives \"minderjarig\", 18 gives \"volwassen\"."
     }
   ]
 }
