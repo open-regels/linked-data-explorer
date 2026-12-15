@@ -113,7 +113,9 @@ runs:
       shell: bash
       run: |
         cd "$GITHUB_ACTION_PATH/../../.."
-        npm ci --workspace=@linked-data-explorer/backend --include-workspace-root
+        # --include=dev: a consumer job with NODE_ENV=production would otherwise
+        # skip the TypeScript compiler and fail the build with an unclear error.
+        npm ci --include=dev --workspace=@linked-data-explorer/backend --include-workspace-root
         npm run build --workspace=@linked-data-explorer/backend
 
     - name: Wait for the services
@@ -162,7 +164,8 @@ runs:
         mkdir -p "$RUNNER_TEMP/lde-backend"
         cd "$RUNNER_TEMP/lde-backend"
         nohup node "$root/packages/backend/dist/index.js" > "$RUNNER_TEMP/lde-backend.log" 2>&1 &
-        if ! "$GITHUB_ACTION_PATH/wait-for.sh" "The LDE backend" 120 - \
+        # A backend that exits at start-up fails the wait at once, not at 120 s.
+        if ! WAIT_PID=$! "$GITHUB_ACTION_PATH/wait-for.sh" "The LDE backend" 120 - \
           curl -fsS --max-time 2 "http://localhost:$BACKEND_PORT/v1/health/ready"; then
           tail -200 "$RUNNER_TEMP/lde-backend.log" || true
           exit 1

@@ -3,11 +3,17 @@
 #   wait-for.sh <name> <seconds> <container or -> <command…>
 # Runs the command every 2 s until it succeeds. On timeout: an error naming the
 # service, the last 200 lines of the container's log (unless -), exit 1.
+# WAIT_PID, when set, names a process the wait depends on: if it has exited,
+# the wait fails at once instead of at its bound.
 set -euo pipefail
 name="$1" seconds="$2" container="$3"
 shift 3
 end=$((SECONDS + seconds))
 while [ "$SECONDS" -lt "$end" ]; do
+  if [ -n "${WAIT_PID:-}" ] && ! kill -0 "$WAIT_PID" 2>/dev/null; then
+    echo "::error::$name exited before it became ready"
+    exit 1
+  fi
   if "$@" >/dev/null 2>&1; then
     echo "$name is ready"
     exit 0
