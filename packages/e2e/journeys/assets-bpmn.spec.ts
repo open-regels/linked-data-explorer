@@ -11,7 +11,7 @@ test.use({ trace: process.env.CI ? 'retain-on-failure' : 'off' });
 const BACKEND = 'http://localhost:3101';
 const START = 'E2E library start';
 
-type Stored = { id: string; name: string; status?: string };
+type Stored = { id: string; name: string };
 
 async function stored(request: APIRequestContext): Promise<Stored[]> {
   const res = await request.get(`${BACKEND}/v1/assets/bpmn`);
@@ -43,9 +43,12 @@ test('signed in, a process is saved to the shared library, loads and deletes', a
   const auth = { authorization: `Bearer ${token}` };
 
   await test.step('clear what an earlier failed run left behind', async () => {
-    // Never the fixture bundle's processes: those have status e2e.
+    // The Modeler stores a new process as soon as it is created, as "New
+    // Process", so a run that failed before the rename leaves one under that
+    // name. The fixture bundle's processes are named by their process keys,
+    // which have no space, so neither test matches them.
     for (const p of await stored(request)) {
-      if (p.name.startsWith('E2E ') && p.status !== 'e2e') {
+      if (p.name.startsWith('E2E ') || p.name === 'New Process') {
         const res = await request.delete(`${BACKEND}/v1/assets/bpmn/${p.id}`, { headers: auth });
         expect(res.status(), await res.text()).toBe(200);
       }
@@ -69,11 +72,21 @@ test('signed in, a process is saved to the shared library, loads and deletes', a
     await page.getByLabel('Name', { exact: true }).fill(START);
     const save = page.getByRole('button', { name: 'Save', exact: true });
     await expect(save).toBeEnabled();
+    // The save of this version (it carries the start event's name): a refusal
+    // fails here, with the server's answer, not at a later step.
+    const stored200 = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url() === `${BACKEND}/v1/assets/bpmn` &&
+        (res.request().postData() ?? '').includes(START)
+    );
     await save.click();
+    const response = await stored200;
+    expect(response.status(), await response.text()).toBe(200);
     await expect(save).toBeDisabled();
 
-    // A save the server refused would stay in this browser, marked.
-    await expect(page.getByText(/Saved in this browser/)).toHaveCount(0);
+    // Nothing marked as kept in this browser only.
+    await expect(page.getByText(/Saved in this browser|only in this browser/)).toHaveCount(0);
     await expect
       .poll(async () => (await stored(request)).filter((p) => p.name === name).length)
       .toBe(1);

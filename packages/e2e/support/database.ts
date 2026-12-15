@@ -24,7 +24,11 @@ export function databaseUrl(env: NodeJS.ProcessEnv): string {
   } catch {
     throw new Error('E2E_DATABASE_URL is not a URL.');
   }
-  const shown = url.password ? raw.replace(`:${url.password}@`, ':***@') : raw;
+  // Masked through the URL object: url.password is percent-encoded, so a
+  // password with ; or = would not be found in the raw string.
+  const masked = new URL(raw);
+  if (masked.password) masked.password = '***';
+  const shown = masked.href;
   if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
     throw new Error(`E2E_DATABASE_URL ${shown} is not a postgres: or postgresql: address.`);
   }
@@ -32,6 +36,13 @@ export function databaseUrl(env: NodeJS.ProcessEnv): string {
     throw new Error(
       `E2E_DATABASE_URL ${shown} is not on this machine. The journeys write to the ` +
         'database they run against, so only localhost, 127.0.0.1 or [::1] is allowed.'
+    );
+  }
+  // pg lets ?host= and ?port= override the address above, so no query string.
+  if (url.search) {
+    throw new Error(
+      `E2E_DATABASE_URL ${shown} has a query string; none is accepted, because pg ` +
+        'lets ?host= and ?port= replace the address that was checked.'
     );
   }
   const database = decodeURIComponent(url.pathname.replace(/^\//, ''));

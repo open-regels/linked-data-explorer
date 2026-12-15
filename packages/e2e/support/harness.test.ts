@@ -23,3 +23,9 @@ test('the app and the backend are on localhost', () => {
 test('the backend stores its assets in the run database', () => {
   assert.equal(BACKEND_ENV.DATABASE_URL, databaseUrl(process.env));
 });
+
+test('the backend prints its output, so a failed start shows its reason', () => {
+  const servers = [config.webServer].flat();
+  const backend = servers.find((s) => s?.url?.includes(':3101'));
+  assert.equal(backend?.stdout, 'pipe');
+});

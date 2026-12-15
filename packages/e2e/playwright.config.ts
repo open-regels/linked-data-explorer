@@ -52,6 +52,10 @@ export default defineConfig({
       command: 'node ../backend/dist/index.js',
       cwd: '.',
       env: BACKEND_ENV,
+      // Its log goes to stdout: without this, a failed start (a database down or
+      // missing, #422's migrateOrExit) shows only an exit code. The backend never
+      // logs DATABASE_URL.
+      stdout: 'pipe',
       url: 'http://localhost:3101/v1/health/ready',
       reuseExistingServer: false,
       timeout: 120_000,

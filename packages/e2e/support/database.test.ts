@@ -44,3 +44,16 @@ test('a refusal never prints the password', () => {
     (e: Error) => !e.message.includes('s3cret')
   );
 });
+
+test('a refusal never prints a password with characters a URL encodes', () => {
+  assert.throws(
+    () => databaseUrl(env('postgresql://u:pa;ss@localhost:5432/lde_assets')),
+    (e: Error) => !e.message.includes('pa;ss') && !e.message.includes('pa%3Bss')
+  );
+});
+
+test('a query string is refused: pg lets ?host= override the host', () => {
+  for (const q of ['?host=db.example.org', '?port=6543', '?sslmode=disable']) {
+    assert.throws(() => databaseUrl(env(`postgresql://u:p@localhost:5432/lde_e2e${q}`)), /query/);
+  }
+});
