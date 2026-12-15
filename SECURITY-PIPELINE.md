@@ -53,21 +53,23 @@ through the action's input (see §4).
 | renovate | `npx --package renovate@44.50.3` for the validator | `zizmor.yml`  | by hand                                      |
 | semgrep  | `pip install semgrep==1.176.1` into a venv         | `semgrep.yml` | by hand                                      |
 
-**Container images.** One workflow starts two containers, each pinned by digest with
+**Container images.** One workflow starts three containers, each pinned by digest with
 its version in the tag:
 
 | Image                            | Pinned at                                                                 | Where     |
 | -------------------------------- | ------------------------------------------------------------------------- | --------- |
 | `operaton/operaton:2.1.5`        | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `e2e.yml` |
 | `quay.io/keycloak/keycloak:23.0` | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `e2e.yml` |
+| `postgres:16-alpine`             | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `e2e.yml` |
 
-Both are the digests `ronl-business-api`'s `docker-compose.yml` runs
-(`ronl-operaton` and its Keycloak), so CI and a local run use the same builds.
-Operaton is a job service; Keycloak is started by a `docker run` step, because
-a service container cannot take `start-dev --import-realm` or a mounted realm. Renovate's
-`github-actions` manager reads a job's `services` images; confirm it is listed
-on the Dependency Dashboard before relying on that, and move it together with
-RBA's compose file.
+All three are the digests `ronl-business-api`'s `docker-compose.yml` runs
+(`ronl-operaton`, its Keycloak and `ronl-postgres`), so CI and a local run use
+the same builds. Operaton and Postgres are job services; Keycloak is started by
+a `docker run` step, because a service container cannot take `start-dev
+--import-realm` or a mounted realm. Renovate's `github-actions` manager reads a
+job's `services` images (confirm they are listed on the Dependency Dashboard
+before relying on that) but not an image in a `run:` step: Keycloak is bumped by
+hand. Move each together with RBA's compose file.
 
 `semgrep.yml` is the Semgrep Code and Supply Chain scan. Supply Chain covers the
 `package-lock.json` tree, which nothing above does: this page pins what the
@@ -263,6 +265,12 @@ password and client secret are throwaway values, marked CI-only in the realm
 and written in plain text in `e2e.yml`: they open nothing outside the job's
 own container, and the file is never imported anywhere else. The harness
 refuses a Keycloak that is not on the runner.
+
+Since part 3 the job also starts its own Postgres (pinned above), database
+`lde_e2e`, with a throwaway password written in plain text in `e2e.yml`; the
+container lives only for the job. The harness accepts no other database name
+and no host off the runner, so a run never writes to a development or
+production library.
 
 The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
 (`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`

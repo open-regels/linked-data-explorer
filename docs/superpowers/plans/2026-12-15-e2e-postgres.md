@@ -40,18 +40,18 @@
 
 - Produces: `databaseUrl(env: NodeJS.ProcessEnv): string` — the trimmed URL; throws otherwise.
 
-- [ ] **Step 1: Write the failing tests** (`database.test.ts`, node:test):
+- [x] **Step 1: Write the failing tests** (`database.test.ts`, node:test):
   - unset or blank → throws, message matches `/E2E_DATABASE_URL/` and `/README/`;
   - `postgresql://u:p@localhost:5432/lde_e2e` → returned unchanged; also `postgres://u:p@127.0.0.1/lde_e2e` and `[::1]`;
   - `postgresql://u:p@db.example.org/lde_e2e` → throws `/not on this machine/`;
   - `postgresql://u:p@localhost:5432/lde_assets` → throws, matches `/lde_e2e/` and `/development library/`;
   - `http://localhost:5432/lde_e2e` → throws `/postgres/`;
   - the message never contains the password (`p@ss` in the URL, not in the error).
-- [ ] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: the new tests fail (module missing).
-- [ ] **Step 3: Implement `databaseUrl`.** Parse with `URL`; host check by the same set as `local-url.ts` (export `LOCAL_HOSTS` from there rather than copying); database = `pathname` without the leading slash. Errors name the variable and the rule, and print the URL with its password replaced by `***`.
-- [ ] **Step 4: Wire the config.** `DATABASE_URL: databaseUrl(process.env)`. In `harness.test.ts`, before importing the config, set `process.env.E2E_DATABASE_URL ??= 'postgresql://lde_e2e:x@localhost:5432/lde_e2e'` and switch to `await import(...)`, so the support checks run without a database; add a test that `BACKEND_ENV.DATABASE_URL` equals `databaseUrl(process.env)`.
-- [ ] **Step 5: Run** test:support and the e2e typecheck. Expected: all pass.
-- [ ] **Step 6: README** section "The database (#424)": CI's service; locally `ronl-postgres`, created once:
+- [x] **Step 2: Run** `npm run test:support -w @linked-data-explorer/e2e`. Expected: the new tests fail (module missing).
+- [x] **Step 3: Implement `databaseUrl`.** Parse with `URL`; host check by the same set as `local-url.ts` (export `LOCAL_HOSTS` from there rather than copying); database = `pathname` without the leading slash. Errors name the variable and the rule, and print the URL with its password replaced by `***`.
+- [x] **Step 4: Wire the config.** `DATABASE_URL: databaseUrl(process.env)`. In `harness.test.ts`, before importing the config, set `process.env.E2E_DATABASE_URL ??= 'postgresql://lde_e2e:x@localhost:5432/lde_e2e'` and switch to `await import(...)`, so the support checks run without a database; add a test that `BACKEND_ENV.DATABASE_URL` equals `databaseUrl(process.env)`.
+- [x] **Step 5: Run** test:support and the e2e typecheck. Expected: all pass.
+- [x] **Step 6: README** section "The database (#424)": CI's service; locally `ronl-postgres`, created once:
       `docker exec -it ronl-postgres psql -U postgres -c "CREATE USER lde_e2e WITH PASSWORD '…';"` and `… -c "CREATE DATABASE lde_e2e OWNER lde_e2e;"`; never `lde_assets`; `E2E_DATABASE_URL` added to the run command.
 
 ### Task 2: The asset journeys
@@ -66,16 +66,18 @@
 - Consumes: `keycloakCredentials`, `keycloakUrl`, `e2eToken` (`support/keycloak.ts`).
 - Produces: `signIn(page: Page): Promise<void>` — the Medewerker popup sign-in of `sign-in.spec.ts`, ending when "Sign out" is visible.
 
-- [ ] **Step 1: `signIn`** moves the popup steps out of `sign-in.spec.ts`; that journey keeps its "View only" assertion after `await signIn(page)`.
-- [ ] **Step 2: `assets-bpmn.spec.ts`**, one test with `test.step`s, `BACKEND = 'http://localhost:3101'`, name `E2E library ${Date.now()}`:
+- [x] **Step 1: `signIn`** moves the popup steps out of `sign-in.spec.ts`; that journey keeps its "View only" assertion after `await signIn(page)`.
+- [x] **Step 2: `assets-bpmn.spec.ts`**, one test with `test.step`s, `BACKEND = 'http://localhost:3101'`, name `E2E library ${Date.now()}`:
   1. _clear leftovers_: token by `e2eToken`; `GET /v1/assets/bpmn`; `DELETE` each with `name` starting `E2E ` and `status !== 'e2e'`.
   2. _save_: `signIn(page)`; open the Modeler; wait for the seeded example; Create New Process; double-click its name, type the name, Enter; rename the start event as `bpmn-local-save.spec.ts` does; Save; expect Save disabled; expect no `Saved in this browser` text on that card; `GET /v1/assets/bpmn` lists one entry with that name.
   3. _load_: a new context (`browser.newContext()` with the config's `baseURL`), `signIn`, open the Modeler, click the name; the start event's name is visible.
   4. _delete_: in that page, `page.once('dialog', d => d.accept())`, click the card's `Delete` button; the card disappears; poll `GET /v1/assets/bpmn` until the name is gone (`expect.poll`, the delete is fire-and-forget).
-- [ ] **Step 3: `assets-api.spec.ts`**: with a token, for `forms` (body: `id`, `name`, `schema: { components: [] }`, `createdAt`, `updatedAt`) and `documents` (`id`, `name`, `schemaVersion: 1`, `zones: {}`, `bindings: []`, `assets: []`, `createdAt`, `updatedAt`): POST → 200; GET lists the id; DELETE → 200; GET no longer lists it. Deletes in `finally`. Ids `e2e-<kind>-${Date.now()}`, names `E2E …`. Also: POST without a token → 401.
-- [ ] **Step 4: Comment** in `bpmn-local-save.spec.ts`: signed out, the save stays in this browser whether or not the backend has a database.
-- [ ] **Step 5: Run** test:support (the traces test covers the new journeys), typecheck, format, `npx playwright test --list` (expected 16 tests).
-- [ ] **Step 6: Owner's run** with `E2E_DATABASE_URL` added to part 2's four values. Expected: 16 passed.
+- [x] **Step 3: `assets-api.spec.ts`**: with a token, for `forms` (body: `id`, `name`, `schema: { components: [] }`, `createdAt`, `updatedAt`) and `documents` (`id`, `name`, `schemaVersion: 1`, `zones: {}`, `bindings: []`, `assets: []`, `createdAt`, `updatedAt`): POST → 200; GET lists the id; DELETE → 200; GET no longer lists it. Deletes in `finally`. Ids `e2e-<kind>-${Date.now()}`, names `E2E …`. Also: POST without a token → 401.
+- [x] **Step 4: Comment** in `bpmn-local-save.spec.ts`: signed out, the save stays in this browser whether or not the backend has a database.
+- [x] **Step 5: Run** test:support (the traces test covers the new journeys), typecheck, format, `npx playwright test --list` (expected 16 tests).
+- [x] **Step 6: Owner's run** with `E2E_DATABASE_URL` added to part 2's four values. Expected: 16 passed.
+
+**Deviations (15 December 2026):** the support checks that load the config get their stand-in address from `support/test-env.ts`, imported first, because `operaton.test.ts` loads the config as well as `harness.test.ts`. The Modeler journey waits for the library load (`GET /v1/assets/bpmn`), not a seeded example name: signed in, the list holds the library's processes. Its load step re-selects the process until the Modeler keeps it: a fresh browser selects its first process after seeding even when another was chosen (#428); the app is unchanged. The register's Renovate sentence now says a `docker run` image (Keycloak) is bumped by hand, part 2's deferred minor M5.
 
 ### Task 3: CI
 
@@ -83,8 +85,8 @@
 
 - Modify: `.github/workflows/e2e.yml`, `SECURITY-PIPELINE.md`
 
-- [ ] **Step 1: The service** `postgres` with the Global Constraints' image, port and env, and `options: --health-cmd "pg_isready -U lde_e2e -d lde_e2e" --health-interval 2s --health-timeout 2s --health-retries 30`.
-- [ ] **Step 2: Job-level env** `E2E_DATABASE_URL: postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e` (the support checks load the config too), with a comment that the value is throwaway.
-- [ ] **Step 3: `SECURITY-PIPELINE.md`**: the image row (Renovate does see a service image; it is bumped with RBA's compose), three services, the throwaway password.
-- [ ] **Step 4: Checks**: zizmor 1.29.0 offline, `check-supply-chain`, lint, e2e typecheck and format, test:support.
+- [x] **Step 1: The service** `postgres` with the Global Constraints' image, port and env, and `options: --health-cmd "pg_isready -U lde_e2e -d lde_e2e" --health-interval 2s --health-timeout 2s --health-retries 30`.
+- [x] **Step 2: Job-level env** `E2E_DATABASE_URL: postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e` (the support checks load the config too), with a comment that the value is throwaway.
+- [x] **Step 3: `SECURITY-PIPELINE.md`**: the image row (Renovate does see a service image; it is bumped with RBA's compose), three services, the throwaway password.
+- [x] **Step 4: Checks**: zizmor 1.29.0 offline, `check-supply-chain`, lint, e2e typecheck and format, test:support.
 - [ ] **Step 5:** ask to commit, push, open the PR (Refs #424, part 3 of 3; closes #424 once merged), then the failure demo and the final review, each with the owner's yes.

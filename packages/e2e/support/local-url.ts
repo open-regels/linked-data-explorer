@@ -3,7 +3,7 @@
  * sign in at and write to the services they run against, so a shared one
  * (operaton.open-regels.nl, keycloak.open-regels.nl, ACC) is never a target.
  */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+export const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** `raw` (or `fallback` when unset), without a trailing slash; throws unless local. */
 export function localUrl(variable: string, raw: string | undefined, fallback: string): string {

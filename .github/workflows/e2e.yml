@@ -31,6 +31,11 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # The job's own database (#424, part 3); a throwaway password, CI-only. Set
+      # for the whole job: the support checks load the Playwright config, which
+      # refuses to load without it (packages/e2e/support/database.ts).
+      E2E_DATABASE_URL: postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
     # The job's own engine (#424): the journeys deploy to it and evaluate on it,
     # never on a shared one (operaton.open-regels.nl, ACC). Host port 8081 is the
     # harness's default, the same as the RBA stack's ronl-operaton locally.
@@ -43,6 +48,19 @@ jobs:
           - 8081:8080
         env:
           JAVA_OPTS: -Doperaton.bpm.run.example.enabled=false
+      # Same image and digest as ronl-business-api's docker-compose.yml
+      # (ronl-postgres). The backend's start-up migrations create the tables.
+      postgres:
+        image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_DB: lde_e2e
+          POSTGRES_USER: lde_e2e
+          POSTGRES_PASSWORD: ci-only-lde-e2e-db-password
+        options: >-
+          --health-cmd "pg_isready -U lde_e2e -d lde_e2e"
+          --health-interval 2s --health-timeout 2s --health-retries 30
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

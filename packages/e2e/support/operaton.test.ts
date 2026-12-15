@@ -2,6 +2,7 @@
 // Node's own test runner (`npm run test:support`), not in Playwright: any
 // Playwright run starts the harness servers and the engine preflight, so these
 // would otherwise need a signed-in engine to run at all.
+import './test-env.ts';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// Signed out with no server storage configured, the backend's asset routes
-// answer 503 and the modeler keeps processes in the browser. Each test gets a
+// Signed out, the modeler keeps a save in this browser, whether or not the
+// backend has a database (the run has one since #424, part 3). Each test gets a
 // fresh browser context, so nothing is stored when it starts.
 const NAME = 'E2E start';
 

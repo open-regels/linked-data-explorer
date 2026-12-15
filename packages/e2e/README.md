@@ -60,6 +60,7 @@ from the shell, never a `.env`:
 ```bash
 E2E_OPERATON_USERNAME=… E2E_OPERATON_PASSWORD=… \
 E2E_KEYCLOAK_PASSWORD=… E2E_KEYCLOAK_CLIENT_SECRET=… \
+E2E_DATABASE_URL=postgresql://lde_e2e:…@localhost:5432/lde_e2e \
 npm run test:e2e -w @linked-data-explorer/e2e
 ```
 
@@ -80,6 +81,29 @@ a redirect by the client; each failure names what to fix.
 The journeys that sign in keep no trace outside CI: a trace holds what was typed
 and sent, which locally is your real password and tokens. Screenshots of a
 failure are still kept.
+
+## The database (#424)
+
+The backend stores the shared library (processes, forms, documents) in the
+run's own database: in CI the job's Postgres service, locally a throwaway
+database `lde_e2e` on the RBA stack's `ronl-postgres`. Its own start-up
+migrations create the tables.
+
+**Once, in `ronl-postgres`:**
+
+```bash
+docker exec -it ronl-postgres psql -U postgres -c "CREATE USER lde_e2e WITH PASSWORD '…';"
+docker exec -it ronl-postgres psql -U postgres -c "CREATE DATABASE lde_e2e OWNER lde_e2e;"
+```
+
+`E2E_DATABASE_URL` comes from the shell (it holds the password) and has no
+default. It must be on this machine and name the database `lde_e2e`: the
+journeys save and delete processes, so `lde_assets`, your development library,
+is refused before any server starts. A database that is down or missing stops
+the backend at start-up, with its error in the run's output.
+
+The journeys name what they create `E2E …` and delete it; a failed run can
+leave one behind, which the next run removes.
 
 The first local run needs the browser: `npm run install:browser -w
 @linked-data-explorer/e2e` (on Windows and macOS it skips the system packages).

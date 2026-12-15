@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { databaseUrl } from './support/database.ts';
 import { keycloakUrl } from './support/keycloak.ts';
 import { operatonCredentials, operatonUrl } from './support/operaton.ts';
 
@@ -18,7 +19,9 @@ export const BACKEND_ENV: Record<string, string> = {
   TEST_DEPLOY_ENABLED: 'true',
   TRIPLYDB_ENDPOINT: 'https://triplydb.invalid/sparql',
   CORS_ORIGIN: 'http://localhost:4173',
-  DATABASE_URL: '',
+  // The run's own database, lde_e2e only (support/database.ts); the backend's
+  // start-up migrations create its tables.
+  DATABASE_URL: databaseUrl(process.env),
   OPERATON_USERNAME: engineCredentials.username,
   OPERATON_PASSWORD: engineCredentials.password,
   // The run's own Keycloak (support/keycloak.ts); the frontend build uses the same.
