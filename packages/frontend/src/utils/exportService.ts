@@ -12,7 +12,7 @@ import { DmnModel } from '../types';
 import { ChainExportData, ExportFormat, ExportOptions, ExportResult } from '../types/export.types';
 import { generateFilename, getFormatById } from './exportFormats';
 
-// Get API base URL from environment
+// The backend URL, from config.js (see src/config.ts)
 const apiBase = () => getConfig().backendUrl;
 
 /**

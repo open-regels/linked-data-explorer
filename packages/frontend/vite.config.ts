@@ -5,6 +5,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 import { cspPlugin } from './vite/cspPlugin';
+import { assertNoRenamedSettings } from './vite/renamedSettings';
 
 export default defineConfig(({ mode, command }) => {
   // Only meaningful for `vite build`: dev serves no staticwebapp.config.json,
@@ -19,6 +20,10 @@ export default defineConfig(({ mode, command }) => {
   // bundle can itself see this way are read -- exactly the ones this file
   // and cspPlugin.ts need.
   const env = loadEnv(mode, __dirname, 'VITE_');
+  // Every command, Vitest's included, checks the .env files its mode loads and
+  // the shell: a stale VITE_API_BASE_URL in .env.development.local stops
+  // `npm run dev` here.
+  assertNoRenamedSettings(env);
 
   return {
     server: {

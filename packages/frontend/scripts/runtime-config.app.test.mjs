@@ -109,6 +109,8 @@ function devResponse(env, logged) {
 const logged = [];
 const okRes = devResponse(prodEnv, logged);
 check('dev, full env: 200 and nothing logged', [okRes.statusCode, logged.length], [200, 0]);
+// Generator-level only: with the real config, vite.config.ts refuses an old
+// VITE_API_BASE_URL before this handler ever runs (vite/renamedSettings.ts).
 const oldRes = devResponse({ VITE_API_BASE_URL: 'https://b.example' }, logged);
 check(
   'dev, only VITE_API_BASE_URL: 200 and a logged line naming VITE_BACKEND_URL',

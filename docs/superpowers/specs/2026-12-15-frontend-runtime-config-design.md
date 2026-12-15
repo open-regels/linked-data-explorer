@@ -64,9 +64,12 @@ backend and Keycloak origins of the build's mode.
   - The rename reaches the three `.env` files, `cspPlugin.ts` and its tests,
     `vite.config.ts`, and `packages/e2e/scripts/build-apps.mjs` with its
     `.d.mts` and test.
-  - A developer's own `.env.development.local` with the old name stops working.
-    It stops loudly: the dev server logs `[runtime-config] VITE_BACKEND_URL ...`
-    and the page says the setting is missing.
+  - A developer's own `.env.development.local` (or environment) with the old
+    name stops working. It stops loudly: every Vite command checks the `.env`
+    files its mode loads, and the shell, and refuses to start or build with a
+    message saying `VITE_API_BASE_URL` was renamed to `VITE_BACKEND_URL`
+    (`vite/renamedSettings.ts`). A stale `.env.development.local` stops
+    `npm run dev`.
 - **`cpsvEditorUrl` is required.** Its `localhost:3002` fallback goes, as the
   editor's hostname fallbacks did.
 - **Realm and client become settings** with the defaults above. The `name` type
