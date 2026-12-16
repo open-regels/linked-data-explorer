@@ -11,6 +11,7 @@ import dmnRoutes from './dmn.routes';
 import chainRoutes from './chain.routes';
 import templateRoutes from './template.routes';
 import triplydbRoutes from './triplydb.routes';
+import triplydbReadTargetRoutes from './triplydb.readTarget.routes';
 import cacheRoutes from './cache.routes';
 import vendorRoutes from './vendor.routes';
 import processRoutes from './process.routes';
@@ -84,10 +85,17 @@ export const routeRegistry: ReadonlyArray<RouteDefinition> = [
     summary: 'DMN discovery, metadata and chain links',
     category: 'Discovery',
   },
+  // Registered before /v1/triplydb: the more specific mount first.
+  {
+    mount: '/v1/triplydb/read-target',
+    router: triplydbReadTargetRoutes,
+    summary: 'Which TriplyDB the editors read from: base URL, account, endpoints',
+    category: 'Discovery',
+  },
   {
     mount: '/v1/triplydb',
     router: triplydbRoutes,
-    summary: 'SPARQL query proxy for any TriplyDB endpoint',
+    summary: 'SPARQL query proxy, publish target, publishing and TriplyDB assets',
     category: 'Discovery',
   },
   {

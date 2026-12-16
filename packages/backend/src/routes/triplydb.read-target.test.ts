@@ -15,13 +15,13 @@ jest.mock('../middleware/auth.middleware', () => ({
 }));
 
 import { config } from '../utils/config';
-import triplydbRoutes from './triplydb.routes';
+import triplydbReadTargetRoutes from './triplydb.readTarget.routes';
 import packageJson from '../../package.json';
 
 function makeApp() {
   const app = express();
   app.use(express.json());
-  app.use('/v1/triplydb', triplydbRoutes);
+  app.use('/v1/triplydb/read-target', triplydbReadTargetRoutes);
   return app;
 }
 

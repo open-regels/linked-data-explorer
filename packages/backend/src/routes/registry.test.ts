@@ -19,7 +19,10 @@ jest.mock('../utils/logger', () => ({
 jest.mock('@rdfjs/dataset', () => ({ __esModule: true, default: { dataset: () => ({}) } }));
 jest.mock('rdf-validate-shacl', () => ({ __esModule: true, default: class {} }));
 
+import express from 'express';
+import request from 'supertest';
 import { routeRegistry, type RouteCategory } from './registry';
+import { rootHandler } from '../utils/rootViews';
 
 const CATEGORIES: RouteCategory[] = [
   'Health & monitoring',
@@ -133,5 +136,38 @@ describe('category coverage', () => {
     const used = new Set(routeRegistry.map((r) => r.category));
 
     expect([...CATEGORIES].filter((c) => !used.has(c))).toEqual([]);
+  });
+});
+
+describe('TriplyDB read target on the root page (LDE #444)', () => {
+  const MOUNT = '/v1/triplydb/read-target';
+  const SUMMARY = 'Which TriplyDB the editors read from: base URL, account, endpoints';
+
+  function rootApp() {
+    const app = express();
+    app.get('/', rootHandler);
+    return app;
+  }
+
+  test('has its own registry entry, before /v1/triplydb', () => {
+    const mounts = routeRegistry.map((r) => r.mount);
+
+    expect(mounts).toContain(MOUNT);
+    expect(mounts.indexOf(MOUNT)).toBeLessThan(mounts.indexOf('/v1/triplydb'));
+  });
+
+  test('the JSON root lists it with its summary', async () => {
+    const res = await request(rootApp()).get('/').set('Accept', 'application/json');
+
+    expect(res.body.endpoints.Discovery).toEqual(
+      expect.arrayContaining([expect.objectContaining({ mount: MOUNT, summary: SUMMARY })])
+    );
+  });
+
+  test('the HTML root lists it with its summary', async () => {
+    const res = await request(rootApp()).get('/').set('Accept', 'text/html');
+
+    expect(res.text).toContain(MOUNT);
+    expect(res.text).toContain('Which TriplyDB the editors read from');
   });
 });

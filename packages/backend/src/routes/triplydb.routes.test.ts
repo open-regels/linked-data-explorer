@@ -21,7 +21,6 @@ jest.mock('../services/triplydb.service', () => ({
   listGraphs: jest.fn(),
   testConnection: jest.fn(),
   publishTarget: jest.fn(),
-  readTarget: jest.fn(),
   serverConfig: jest.fn(),
   uploadTtl: jest.fn(),
   uploadAsset: jest.fn(),
@@ -55,16 +54,6 @@ const CONFIG = {
 const TARGET = { baseUrl: 'https://api.open-regels.triply.cc', account: 'stevengort' };
 const SERVER_CONFIG = { ...TARGET, dataset: 'PublishTest', apiToken: 'server-secret' };
 
-const READ_TARGET = {
-  ...TARGET,
-  endpoints: {
-    dmnDiscovery:
-      'https://api.open-regels.triply.cc/datasets/stevengort/DMN-discovery/services/DMN-discovery/sparql',
-    ronl: 'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql',
-    facts: 'https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql',
-  },
-};
-
 // /assets calls global fetch directly rather than going through the service.
 const mockFetch = jest.fn();
 const realFetch = global.fetch;
@@ -77,7 +66,6 @@ beforeEach(() => {
   global.fetch = mockFetch as unknown as typeof fetch;
   // ttl-editor#234: publishing is configured unless a test says otherwise.
   svc.publishTarget.mockReturnValue(TARGET);
-  svc.readTarget.mockReturnValue(READ_TARGET);
   svc.serverConfig.mockImplementation((dataset: string) => ({ ...SERVER_CONFIG, dataset }));
 });
 
@@ -104,26 +92,6 @@ describe('GET /v1/triplydb/publish-target (ttl-editor#234)', () => {
     expect(res.status).toBe(503);
     expect(res.body.title).toBe('Publishing not configured');
     expect(res.body.detail).toBe('Publishing is not configured on this backend');
-  });
-});
-
-describe('GET /v1/triplydb/read-target (LDE #335)', () => {
-  test('answers the base URL, account and the three endpoints, with API-Version', async () => {
-    const res = await request(makeApp()).get('/v1/triplydb/read-target');
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual(READ_TARGET);
-    expect(res.headers['api-version']).toBe(packageJson.version);
-  });
-
-  test('answers 503 when the TriplyDB is not configured', async () => {
-    svc.readTarget.mockReturnValue(null);
-
-    const res = await request(makeApp()).get('/v1/triplydb/read-target');
-
-    expect(res.status).toBe(503);
-    expect(res.body.title).toBe('TriplyDB not configured');
-    expect(res.body.detail).toBe('No TriplyDB is configured on this backend');
   });
 });
 
@@ -1118,17 +1086,6 @@ describe('/v1/triplydb matches its OpenAPI description', () => {
     const targetOff = await request(makeDocumentedApp()).get('/v1/triplydb/publish-target');
     expect(targetOff.status).toBe(503);
     expectToMatchOperation(targetOff, 'get', '/triplydb/publish-target');
-  });
-
-  test('GET /read-target, as documented (LDE #335)', async () => {
-    const ok = await request(makeDocumentedApp()).get('/v1/triplydb/read-target');
-    expect(ok.status).toBe(200);
-    expectToMatchOperation(ok, 'get', '/triplydb/read-target');
-
-    svc.readTarget.mockReturnValue(null);
-    const off = await request(makeDocumentedApp()).get('/v1/triplydb/read-target');
-    expect(off.status).toBe(503);
-    expectToMatchOperation(off, 'get', '/triplydb/read-target');
   });
 
   test('GET /assets 200, 400, upstream status and 500, as documented', async () => {
