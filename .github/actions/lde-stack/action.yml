@@ -155,6 +155,7 @@ runs:
           database=
         fi
         args+=(
+          -e PUBLIC_URL=not-a-url
           -e "PORT=$BACKEND_PORT"
           -e "CORS_ORIGIN=$ORIGINS"
           -e KEYCLOAK_URL=http://localhost:8080
