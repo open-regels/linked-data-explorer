@@ -1939,6 +1939,55 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /triplydb/read-target:
+    get:
+      operationId: getTriplyDbReadTarget
+      tags: [Discovery]
+      summary: Where the explorers read from, without the token
+      description: >-
+        The TriplyDB base URL and account this backend reads from and
+        publishes to (`TRIPLYDB_BASE_URL`, `TRIPLYDB_ACCOUNT`), with the SPARQL
+        endpoint of each fixed dataset: DMN-discovery, RONL and facts (LDE
+        #335). Public; needs no token, and the token is never part of the
+        answer.
+      responses:
+        '200':
+          description: The read target.
+          headers:
+            API-Version:
+              $ref: '#/components/headers/ApiVersion'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [baseUrl, account, endpoints]
+                properties:
+                  baseUrl:
+                    type: string
+                    format: uri
+                  account:
+                    type: string
+                  endpoints:
+                    type: object
+                    required: [dmnDiscovery, ronl, facts]
+                    properties:
+                      dmnDiscovery:
+                        type: string
+                        format: uri
+                      ronl:
+                        type: string
+                        format: uri
+                      facts:
+                        type: string
+                        format: uri
+        '503':
+          description: >-
+            No TriplyDB is configured on this backend: no account, or a base URL
+            outside the allowed hosts.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /triplydb/publish:
     post:
       operationId: publishToTriplyDb

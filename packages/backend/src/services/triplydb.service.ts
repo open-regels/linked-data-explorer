@@ -8,6 +8,7 @@ import { logger } from '../utils/logger';
 import { config } from '../utils/config';
 import { createOutboundClient } from '../utils/outboundHttp';
 import { checkTriplyDbBaseUrl } from '../utils/outboundUrl';
+import { TRIPLYDB_DATASETS, sparqlEndpoint } from '../utils/triplydbDatasets';
 
 export interface TriplyDBConfig {
   baseUrl: string;
@@ -185,7 +186,8 @@ export async function constructGraph(endpoint: string, query: string): Promise<s
  * outside TRIPLYDB_ALLOWED_HOSTS. The token is never part of the answer.
  */
 export function publishTarget(): { baseUrl: string; account: string } | null {
-  const { baseUrl, account, apiToken } = config.triplydb.publish;
+  const { baseUrl, account } = config.triplydb;
+  const { apiToken } = config.triplydb.publish;
   if (!account || !apiToken) return null;
   if (!checkTriplyDbBaseUrl(baseUrl, 'TRIPLYDB_BASE_URL').ok) return null;
   return { baseUrl, account };
@@ -199,8 +201,53 @@ export function publishTarget(): { baseUrl: string; account: string } | null {
  * no account or token, publishing is simply not set up, which is no problem.
  */
 export function publishConfigProblem(): string | null {
-  const { baseUrl, account, apiToken } = config.triplydb.publish;
+  const { baseUrl, account } = config.triplydb;
+  const { apiToken } = config.triplydb.publish;
   if (!account || !apiToken) return null;
+  const check = checkTriplyDbBaseUrl(baseUrl, 'TRIPLYDB_BASE_URL');
+  return check.ok ? null : check.reason;
+}
+
+export { TRIPLYDB_DATASETS, sparqlEndpoint };
+
+/** Where the explorers and editors read from (LDE #335): no token involved. */
+export interface ReadTarget {
+  baseUrl: string;
+  account: string;
+  endpoints: { dmnDiscovery: string; ronl: string; facts: string };
+}
+
+/**
+ * The TriplyDB this backend reads from, with the SPARQL endpoint of each fixed
+ * dataset, or null when it is not configured: no account, or a base URL
+ * outside TRIPLYDB_ALLOWED_HOSTS (the check publishing uses). Unlike
+ * publishing, reads need no token.
+ */
+export function readTarget(): ReadTarget | null {
+  const { baseUrl, account } = config.triplydb;
+  if (!account) return null;
+  if (!checkTriplyDbBaseUrl(baseUrl, 'TRIPLYDB_BASE_URL').ok) return null;
+  const endpoint = (dataset: string) => sparqlEndpoint(baseUrl, account, dataset);
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, ''),
+    account,
+    endpoints: {
+      dmnDiscovery: endpoint(TRIPLYDB_DATASETS.dmnDiscovery),
+      ronl: endpoint(TRIPLYDB_DATASETS.ronl),
+      facts: endpoint(TRIPLYDB_DATASETS.facts),
+    },
+  };
+}
+
+/**
+ * Why reads are off although an account is set, or null: the base URL is
+ * refused (a host outside TRIPLYDB_ALLOWED_HOSTS, or plain http), so
+ * `GET /v1/triplydb/read-target` answers 503. Logged at start-up. With no
+ * account, reads are simply not set up, which is no problem.
+ */
+export function readConfigProblem(): string | null {
+  const { baseUrl, account } = config.triplydb;
+  if (!account) return null;
   const check = checkTriplyDbBaseUrl(baseUrl, 'TRIPLYDB_BASE_URL');
   return check.ok ? null : check.reason;
 }

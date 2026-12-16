@@ -177,38 +177,63 @@ describe('value parsing', () => {
     expect(config.corsOrigin).toEqual(['https://a.example', 'https://b.example']);
   });
 
-  test('the TriplyDB publish target comes from its three settings (ttl-editor#234)', () => {
+  test('the TriplyDB target comes from its settings; only the token is publish-only (LDE #335)', () => {
     const config = loadConfig({
       TRIPLYDB_BASE_URL: 'https://api.other.triply.cc',
       TRIPLYDB_ACCOUNT: 'stevengort',
       TRIPLYDB_API_TOKEN: 'secret',
     });
 
-    expect(config.triplydb.publish).toEqual({
-      baseUrl: 'https://api.other.triply.cc',
-      account: 'stevengort',
-      apiToken: 'secret',
-    });
+    expect(config.triplydb.baseUrl).toBe('https://api.other.triply.cc');
+    expect(config.triplydb.account).toBe('stevengort');
+    expect(config.triplydb.publish).toEqual({ apiToken: 'secret' });
   });
 
   test('a trailing slash on TRIPLYDB_BASE_URL is stripped (#336)', () => {
     // Kept, every TriplyDB URL and the editors' picker URL got `//datasets/`.
     expect(
-      loadConfig({ TRIPLYDB_BASE_URL: 'https://api.other.triply.cc//' }).triplydb.publish.baseUrl
+      loadConfig({ TRIPLYDB_BASE_URL: 'https://api.other.triply.cc//' }).triplydb.baseUrl
     ).toBe('https://api.other.triply.cc');
   });
 
-  test('the TriplyDB publish target defaults to open-regels, with no account or token', () => {
+  test('the TriplyDB target defaults to open-regels, with no account or token', () => {
     const config = loadConfig({
       TRIPLYDB_BASE_URL: '',
       TRIPLYDB_ACCOUNT: '',
       TRIPLYDB_API_TOKEN: '',
     });
 
-    expect(config.triplydb.publish).toEqual({
-      baseUrl: 'https://api.open-regels.triply.cc',
-      account: '',
-      apiToken: '',
+    expect(config.triplydb.baseUrl).toBe('https://api.open-regels.triply.cc');
+    expect(config.triplydb.account).toBe('');
+    expect(config.triplydb.publish).toEqual({ apiToken: '' });
+  });
+
+  describe('TRIPLYDB_ENDPOINT defaults to the DMN-discovery endpoint (LDE #335)', () => {
+    test('when unset and an account is set', () => {
+      const config = loadConfig({
+        TRIPLYDB_ENDPOINT: '',
+        TRIPLYDB_BASE_URL: 'https://api.other.triply.cc',
+        TRIPLYDB_ACCOUNT: 'org',
+      });
+
+      expect(config.triplydb.endpoint).toBe(
+        'https://api.other.triply.cc/datasets/org/DMN-discovery/services/DMN-discovery/sparql'
+      );
+    });
+
+    test('an explicit TRIPLYDB_ENDPOINT wins', () => {
+      const config = loadConfig({
+        TRIPLYDB_ENDPOINT: 'https://explicit.example/sparql',
+        TRIPLYDB_ACCOUNT: 'org',
+      });
+
+      expect(config.triplydb.endpoint).toBe('https://explicit.example/sparql');
+    });
+
+    test('stays empty without an account', () => {
+      expect(loadConfig({ TRIPLYDB_ENDPOINT: '', TRIPLYDB_ACCOUNT: '' }).triplydb.endpoint).toBe(
+        ''
+      );
     });
   });
 
@@ -258,9 +283,37 @@ describe('validateConfig', () => {
         OPERATON_USERNAME: 'u',
         OPERATON_PASSWORD: 'p',
         TRIPLYDB_ENDPOINT: '',
+        TRIPLYDB_ACCOUNT: '',
         OPERATON_BASE_URL: '',
       })
     ).toThrow('Missing required configuration: triplydb.endpoint, operaton.baseUrl');
+  });
+
+  test('the missing endpoint is explained: set TRIPLYDB_ENDPOINT or TRIPLYDB_ACCOUNT', () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'production',
+        OPERATON_USERNAME: 'u',
+        OPERATON_PASSWORD: 'p',
+        TRIPLYDB_ENDPOINT: '',
+        TRIPLYDB_ACCOUNT: '',
+        OPERATON_BASE_URL: 'http://localhost:8080/engine-rest',
+      })
+    ).toThrow(/TRIPLYDB_ENDPOINT or TRIPLYDB_ACCOUNT/);
+  });
+
+  test('an account alone satisfies the endpoint requirement', () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'production',
+        OPERATON_USERNAME: 'u',
+        OPERATON_PASSWORD: 'p',
+        KEYCLOAK_URL: 'https://kc.example',
+        TRIPLYDB_ENDPOINT: '',
+        TRIPLYDB_ACCOUNT: 'org',
+        OPERATON_BASE_URL: 'http://localhost:8080/engine-rest',
+      })
+    ).not.toThrow();
   });
 
   test('names only the settings that are actually missing', () => {
@@ -270,6 +323,7 @@ describe('validateConfig', () => {
         OPERATON_USERNAME: 'u',
         OPERATON_PASSWORD: 'p',
         TRIPLYDB_ENDPOINT: '',
+        TRIPLYDB_ACCOUNT: '',
         OPERATON_BASE_URL: 'http://localhost:8080/engine-rest',
       })
     ).toThrow('Missing required configuration: triplydb.endpoint');

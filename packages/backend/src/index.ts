@@ -9,7 +9,7 @@ import { versionMiddleware } from './middleware/version.middleware';
 import { startDsoMapTimer } from './services/dsoMap.timer';
 import { startFixtureSync } from './services/e2eFixtures.sync';
 import { startTestDeployCleanup } from './services/testDeploy.service';
-import { publishConfigProblem } from './services/triplydb.service';
+import { publishConfigProblem, readConfigProblem } from './services/triplydb.service';
 import { migrateOrExit } from './db/migrateOrExit';
 import { rootHandler } from './utils/rootViews';
 
@@ -88,6 +88,15 @@ const startServer = async () => {
     if (publishProblem) {
       logger.warn('Publishing is off: TRIPLYDB_BASE_URL is refused', {
         reason: publishProblem,
+      });
+    }
+
+    // Account set but the base URL refused: GET /v1/triplydb/read-target
+    // answers 503 and the explorers have no TriplyDB presets (LDE #335).
+    const readProblem = readConfigProblem();
+    if (readProblem) {
+      logger.warn('TriplyDB reads are off: TRIPLYDB_BASE_URL is refused', {
+        reason: readProblem,
       });
     }
 
