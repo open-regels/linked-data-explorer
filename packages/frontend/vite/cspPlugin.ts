@@ -7,7 +7,8 @@
 // enforcing, until the collector at POST /v1/csp-reports (backend) has run
 // long enough to show nothing legitimate gets blocked.
 //
-// buildCspConfig() is the pure, unit-tested core. cspPlugin() wires it into
+// buildCspConfig() (vite/cspPolicy.mjs) is the pure, unit-tested core, shared
+// with the container image's serve-headers.mjs. cspPlugin() wires it into
 // Vite: it reads the resolved outDir from configResolved and writes the file
 // in closeBundle, which only runs for `vite build` (apply: 'build').
 //
@@ -20,88 +21,12 @@ import path from 'node:path';
 
 import type { Plugin } from 'vite';
 
-export interface CspConfig {
-  globalHeaders: Record<string, string>;
-}
+import { buildCspConfig } from './cspPolicy.mjs';
 
-/**
- * Build the staticwebapp.config.json content for one backend origin.
- *
- * Fails loudly (throws) rather than returning a policy with a wrong or
- * missing origin, which would silently misreport what the app actually
- * contacts.
- */
-export function buildCspConfig(apiBaseUrl: string, keycloakUrl?: string): CspConfig {
-  if (!apiBaseUrl) {
-    throw new Error(
-      'VITE_BACKEND_URL is required to build the Content-Security-Policy, and was empty.'
-    );
-  }
-
-  let origin: string;
-  try {
-    origin = new URL(apiBaseUrl).origin;
-  } catch {
-    throw new Error(`VITE_BACKEND_URL is not a valid absolute URL: ${JSON.stringify(apiBaseUrl)}`);
-  }
-
-  // #163: keycloak-js talks to the realm (token, refresh) from the page.
-  let keycloakOrigin = '';
-  if (keycloakUrl) {
-    try {
-      keycloakOrigin = new URL(keycloakUrl).origin;
-    } catch {
-      throw new Error(
-        `VITE_KEYCLOAK_URL is not a valid absolute URL: ${JSON.stringify(keycloakUrl)}`
-      );
-    }
-  }
-
-  const reportUri = `${origin}/v1/csp-reports`;
-
-  const csp = [
-    "default-src 'self'",
-    "script-src 'self'",
-    // index.html still loads Inter from Google Fonts (a <link rel="stylesheet">
-    // pointing at fonts.googleapis.com, which in turn points at
-    // fonts.gstatic.com for the actual font files) — ruling on #161's "worth
-    // deciding" item: keep the <link> (no visual change) rather than
-    // self-host, so both origins are admitted here. Self-hosting the font
-    // would remove the need for either.
-    "style-src 'self' https://fonts.googleapis.com",
-    // fonts.gstatic.com: the Google Fonts stylesheet above points here for
-    // the actual Inter font files. data:: the bpmn-js icon font is inlined
-    // into the built CSS as a data: URI (woff/truetype), not fetched.
-    "font-src 'self' data: https://fonts.gstatic.com",
-    // open-regels.triply.cc: logoResolver's fallback when an asset URL has
-    // no version id yet. api.open-regels.triply.cc: the real, steady-state
-    // logo source -- the backend's /v1/triplydb/assets normalises TriplyDB's
-    // asset records to a versioned `versions[0].url` on that host, which
-    // logoResolver then uses for <img src> as-is.
-    "img-src 'self' data: https://open-regels.triply.cc https://api.open-regels.triply.cc",
-    `connect-src 'self' ${origin}${keycloakOrigin ? ` ${keycloakOrigin}` : ''}`,
-    // #163: the silent check-sso frames Keycloak, which redirects the frame to
-    // the app's own /silent-check-sso.html -- so the app frames itself, and
-    // only itself. Without Keycloak nothing is framed.
-    ...(keycloakOrigin
-      ? [`frame-src 'self' ${keycloakOrigin}`, "frame-ancestors 'self'"]
-      : ["frame-ancestors 'none'"]),
-    "base-uri 'self'",
-    "form-action 'self'",
-    "object-src 'none'",
-    `report-uri ${reportUri}`,
-    'report-to csp',
-  ].join('; ');
-
-  return {
-    globalHeaders: {
-      'Content-Security-Policy-Report-Only': csp,
-      'Reporting-Endpoints': `csp="${reportUri}"`,
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-    },
-  };
-}
+// The policy itself lives in cspPolicy.mjs, shared with the container image's
+// serve-headers.mjs; re-exported here for existing callers.
+export type { CspConfig } from './cspPolicy.mjs';
+export { buildCspConfig };
 
 /**
  * Writes dist/staticwebapp.config.json from `apiBaseUrl` (the build mode's

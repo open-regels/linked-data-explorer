@@ -85,12 +85,20 @@ export default tseslint.config(
     },
   },
 
-  // Node scripts (scripts/*.mjs), including ttl-editor's shared runtime-config.mjs,
-  // a byte copy that uses these Node globals.
+  // Node modules: scripts/*.mjs, including ttl-editor's shared runtime-config.mjs
+  // and serve.mjs with its test (byte copies that use these Node globals), and
+  // the image's serve-headers.mjs with the vite/cspPolicy.mjs it imports.
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'vite/**/*.mjs', 'serve-headers.mjs'],
     languageOptions: {
-      globals: { URL: 'readonly', console: 'readonly', process: 'readonly' },
+      globals: {
+        Buffer: 'readonly',
+        URL: 'readonly',
+        clearTimeout: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+        setTimeout: 'readonly',
+      },
     },
   },
 
