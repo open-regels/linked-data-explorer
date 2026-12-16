@@ -22,24 +22,28 @@ release cannot reach this repository merely by being published.
 
 ## What is pinned
 
-Every action reference in every workflow in `.github/workflows/` (sixteen on
-14 December 2026) is a 40-character commit hash with
+Every action reference in every workflow in `.github/workflows/` (seventeen on
+16 December 2026) is a 40-character commit hash with
 its human-readable version in a trailing comment. The comment is not decoration:
 a digest nobody can read is a pin nobody will maintain, and Renovate moves the
 two together.
 
-| Action                         | Pinned at                                  | Version          |
-| ------------------------------ | ------------------------------------------ | ---------------- |
-| `actions/checkout`             | `3d3c42e5aac5ba805825da76410c181273ba90b1` | v7.0.1           |
-| `actions/setup-node`           | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | v7.2.0           |
-| `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2           |
-| `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1` | v1 (branch head) |
-| `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
-| `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1` | v0.9.2           |
+| Action                            | Pinned at                                  | Version          |
+| --------------------------------- | ------------------------------------------ | ---------------- |
+| `actions/checkout`                | `3d3c42e5aac5ba805825da76410c181273ba90b1` | v7.0.1           |
+| `actions/setup-node`              | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | v7.2.0           |
+| `actions/upload-artifact`         | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2           |
+| `docker/setup-buildx-action`      | `f87e5991a6d7451dcb8d9637bfbc97413f497069` | v4.4.1           |
+| `docker/login-action`             | `8aa5831fb8d48d8f76594c7ddde61ae58019f550` | v4.8.0           |
+| `docker/build-push-action`        | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` | v7.4.0           |
+| `actions/attest-build-provenance` | `4d101475d8b20a2381f78447822ac1eab6504dd8` | v4.2.2           |
+| `Azure/static-web-apps-deploy`    | `4d27395796ac319302594769cfe812bd207490b1` | v1 (branch head) |
+| `azure/webapps-deploy`            | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |
+| `zizmorcore/zizmor-action`        | `1b4550e929643b8b26a62303c6bd64814271a4f1` | v0.9.2           |
 
-`zizmor 1.29.0` reports **0 findings** across all sixteen workflows (offline, as
+`zizmor 1.29.0` reports **0 findings** across all seventeen workflows (offline, as
 CI runs it, with the suppressions in `.github/zizmor.yml`; re-run on
-14 December 2026).
+16 December 2026).
 
 **Tools pinned outside `uses:`.** Three tools are pinned by a version argument or
 input rather than by a `uses:` digest. None appears in the table above, which
@@ -72,6 +76,24 @@ its `github-actions` manager reads job `services` images, not images in a
 `run:` step. They are bumped by hand, each together with RBA's compose file.
 `check-supply-chain` checks the workflows' `uses:` pins; the action uses no
 other action, so it adds nothing there.
+
+**The images this repository publishes.** `images.yml` builds `lde-backend` and
+`lde-frontend` and publishes them to `ghcr.io/open-regels` on a push to `acc` or
+`main`, with a BuildKit SBOM and a signed build-provenance attestation
+(`actions/attest-build-provenance`). Two more pins come with it:
+
+| Image                | Pinned at                                                                 | Where                                                                      | Maintained by                   |
+| -------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| `node:24.23.0-slim`  | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `packages/backend/Dockerfile`, `packages/frontend/Dockerfile`, both stages | Renovate (`dockerfile` manager) |
+| `postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `scripts/smoke-backend.sh`, the backend smoke test                         | by hand, with `lde-stack`'s     |
+
+The base image is `ttl-editor`'s too, so the three published images share one
+base; its version matches `.nvmrc`. The smoke test's PostgreSQL is the same
+digest `lde-stack` runs, and moves with it.
+
+The image workflow never moves a `<version>` tag. If a publish on `main` fails
+after `<version>` was pushed (for example at the attestation step), a re-run will
+not move or re-attest that tag: publish a new version instead.
 
 `semgrep.yml` is the Semgrep Code and Supply Chain scan. Supply Chain covers the
 `package-lock.json` tree, which nothing above does: this page pins what the
@@ -425,6 +447,12 @@ than floating. `renovate.json` supplies the other half:
   purpose, and npm older than 11.10 ignores it without a warning. The second
   covers Node 22's bundled npm 10, so `scripts/check-deps.sh` warns about it at
   dev-server start and push.
+- **The `dockerfile` manager** (on through `config:recommended`) keeps the
+  `node` base-image digest in both Dockerfiles current, with its version tag;
+  see "The images this repository publishes" above. A `container base image`
+  group in `renovate.json` moves both Dockerfiles and `.nvmrc` in one pull
+  request, so the shared base and Node stay in step. The smoke test's
+  PostgreSQL digest is in a shell script, which Renovate does not read.
 - **Four workspace groups** — `backend`, `frontend`, `ropa-site`, `dso-map-site`.
   An update that breaks one deployable should not be entangled with the others.
 - **`Azure/static-web-apps-deploy` disabled.** It is pinned to the newest commit

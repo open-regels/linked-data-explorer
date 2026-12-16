@@ -24,10 +24,8 @@ info:
     email: steven.gort@ictu.nl
     url: https://iou-architectuur.open-regels.nl/
 servers:
-  - url: https://backend.linkeddata.open-regels.nl/v2
-    description: Production
-  - url: https://acc.backend.linkeddata.open-regels.nl/v2
-    description: Acceptance
+  - url: https://backend.example.invalid/v2
+    description: Replaced when served
 tags:
   - name: Discovery
     description: What the API and its data offer.

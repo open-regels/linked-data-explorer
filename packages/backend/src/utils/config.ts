@@ -77,6 +77,39 @@ const triplydbEndpoint =
     : '');
 
 /**
+ * PUBLIC_URL: where this backend is reached from outside, for the `servers` of
+ * the OpenAPI documents. Optional; when set, an absolute http(s) origin.
+ */
+// Never echoes the value: it may carry a password (https://user:secret@host).
+const PUBLIC_URL_ERROR =
+  'PUBLIC_URL must be an absolute http(s) URL without a path, query, fragment or credentials';
+
+const parsePublicUrl = (raw: string | undefined): string | undefined => {
+  const value = raw?.trim();
+  if (!value) {
+    return undefined;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(PUBLIC_URL_ERROR);
+  }
+  if (
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    /[?#]/.test(value)
+  ) {
+    throw new Error(PUBLIC_URL_ERROR);
+  }
+  return url.origin;
+};
+
+/**
  * Application configuration
  */
 export const config = {
@@ -87,6 +120,8 @@ export const config = {
   displayEnv: formatDeploymentEnv(rawDeploymentEnv),
   port: parseInt(process.env.PORT || '3001', 10),
   host: process.env.HOST || 'localhost',
+
+  publicUrl: parsePublicUrl(process.env.PUBLIC_URL),
 
   corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
 

@@ -42,10 +42,8 @@ info:
     email: steven.gort@ictu.nl
     url: https://iou-architectuur.open-regels.nl/
 servers:
-  - url: https://backend.linkeddata.open-regels.nl/v1
-    description: Production
-  - url: https://acc.backend.linkeddata.open-regels.nl/v1
-    description: Acceptance
+  - url: https://backend.example.invalid/v1
+    description: Replaced when served
 tags:
   - name: Health & monitoring
     description: Whether this instance, its build and its dependencies are working.

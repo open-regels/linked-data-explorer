@@ -1,0 +1,18 @@
+# Shared by the lde-backend and lde-frontend images; the build context is the
+# repository root.
+.git
+**/node_modules
+**/dist
+**/coverage
+test-results
+playwright-report
+e2e*
+docs
+**/.env*
+**/*.log
+**/logs
+# Not part of any image. npm ci still needs every workspace manifest the
+# lockfile names, so those stay.
+packages/ropa-site
+packages/dso-map-site/*
+!packages/dso-map-site/package.json

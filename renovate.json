@@ -135,6 +135,18 @@
     },
     {
       "description": [
+        "packages/backend/Dockerfile and packages/frontend/Dockerfile share one",
+        "base, node:<version>-slim pinned by digest, and its version must match",
+        ".nvmrc. Without this rule each Dockerfile falls into its workspace group",
+        "above and the shared base moves in two pull requests. Placed after the",
+        "workspace groups so its groupName wins; .nvmrc (the nvm manager) joins",
+        "the same group, so Node and the base image move together."
+      ],
+      "matchManagers": ["dockerfile", "nvm"],
+      "groupName": "container base image"
+    },
+    {
+      "description": [
         "ubuntu 26.04 is deferred. The runner pins exist to stop the image drifting",
         "under us (ICTU recommendation 2), not to be on the newest release: today",
         "`ubuntu-latest` still resolves to 24.04, so taking 26.04 would put every",

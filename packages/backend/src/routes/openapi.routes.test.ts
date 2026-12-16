@@ -14,11 +14,11 @@ import { createOpenApiRouter } from './openapi.routes';
 
 const mockLoggerError = logger.error as jest.Mock;
 
-function makeApp(load?: () => OpenApiDocument) {
+function makeApp(load?: () => OpenApiDocument, publicUrl?: string) {
   const app = express();
   // Mounted app-wide in index.ts; added here so the header rule is checked too.
   app.use(versionMiddleware);
-  app.use('/v1/openapi.json', createOpenApiRouter(load));
+  app.use('/v1/openapi.json', createOpenApiRouter(load ?? readOpenApiDocument, 'v1', publicUrl));
   return app;
 }
 
@@ -31,8 +31,31 @@ describe('GET /v1/openapi.json', () => {
     const res = await request(makeApp()).get('/v1/openapi.json');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(readOpenApiDocument());
+    expect(res.body).toEqual({
+      ...readOpenApiDocument(),
+      servers: [expect.objectContaining({ url: expect.stringMatching(/\/v1$/) })],
+    });
     expectToMatchOperation(res, 'get', '/openapi.json');
+  });
+
+  test('sets servers to the host it was reached at', async () => {
+    const res = await request(makeApp()).get('/v1/openapi.json').set('Host', 'lde.example.org');
+
+    expect(res.body.servers).toEqual([{ url: 'http://lde.example.org/v1' }]);
+  });
+
+  test('sets servers to PUBLIC_URL when configured', async () => {
+    const res = await request(makeApp(undefined, 'https://regels.example.org'))
+      .get('/v1/openapi.json')
+      .set('Host', 'lde.example.org');
+
+    expect(res.body.servers).toEqual([{ url: 'https://regels.example.org/v1' }]);
+  });
+
+  test('keeps the placeholder for a forged Host', async () => {
+    const res = await request(makeApp()).get('/v1/openapi.json').set('Host', 'evil.example/x');
+
+    expect(res.body.servers).toEqual(readOpenApiDocument().servers);
   });
 
   test('lets any origin read it, as /core/publish-openapi requires', async () => {
@@ -91,9 +114,11 @@ describe('GET /v2/openapi.json', () => {
   test('serves the v2 document, as documented there', async () => {
     const app = express();
     app.use(versionMiddleware);
-    app.use('/v2/openapi.json', createOpenApiRouter(readOpenApiV2Document));
+    app.use('/v2/openapi.json', createOpenApiRouter(readOpenApiV2Document, 'v2', undefined));
 
-    const res = await request(app).get('/v2/openapi.json');
+    const res = await request(app).get('/v2/openapi.json').set('Host', 'lde.example.org');
+
+    expect(res.body.servers).toEqual([{ url: 'http://lde.example.org/v2' }]);
 
     expect(res.status).toBe(200);
     expect(res.body.servers[0].url).toMatch(/\/v2$/);

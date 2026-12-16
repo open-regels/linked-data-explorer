@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { headers as serveHeaders } from '../serve-headers.mjs';
+import { buildCspConfig } from '../vite/cspPolicy.mjs';
 import * as R from './runtime-config.mjs';
 
 let passed = 0;
@@ -116,6 +118,15 @@ check(
   'dev, only VITE_API_BASE_URL: 200 and a logged line naming VITE_BACKEND_URL',
   [oldRes.statusCode, logged.some((l) => l.startsWith('[runtime-config] VITE_BACKEND_URL'))],
   [200, true]
+);
+
+// ── the image's headers ─────────────────────────────────────────────────────
+// serve.mjs sends what serve-headers.mjs returns; it must be the policy the
+// Azure build writes to staticwebapp.config.json, for the configured origins.
+check(
+  'serve-headers.mjs sends the same headers as the build, from the runtime config',
+  serveHeaders({ backendUrl: 'https://b.invalid', keycloakUrl: 'https://k.invalid' }),
+  buildCspConfig('https://b.invalid', 'https://k.invalid').globalHeaders
 );
 
 // ── the copy is byte-identical to ttl-editor's ──────────────────────────────
