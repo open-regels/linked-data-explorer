@@ -22,6 +22,8 @@ vi.mock('../../services/auth', () => ({
   signOut: vi.fn(),
 }));
 
+import { NO_READ_TARGET_SERVICES_NOTICE, setReadTargetForTests } from '../../readTarget';
+import { TEST_READ_TARGET } from '../../test/runtimeConfig';
 import { BpmnProcess, FormSchema } from '../../types';
 import { RopaRecord } from '../../types/ropa.types';
 
@@ -95,6 +97,7 @@ function form(overrides: Partial<FormSchema> = {}): FormSchema {
 }
 
 afterEach(() => {
+  setReadTargetForTests(TEST_READ_TARGET);
   vi.restoreAllMocks();
   getProcesses.mockReset();
   saveProcess.mockReset();
@@ -207,6 +210,35 @@ describe('RopaRecordEditor — legal basis lookup', () => {
 
     expect(screen.getByPlaceholderText(/Wet op de zorgtoeslag/)).toHaveValue('Zorgtoeslag');
     expect(screen.getByDisplayValue('https://data.europa.eu/eli/x')).toBeTruthy();
+  });
+
+  test('queries the RONL endpoint of the read target', async () => {
+    getProcesses.mockReturnValue([]);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ results: { bindings: [] } }),
+    });
+
+    render(<RopaRecordEditor record={record()} onSave={vi.fn()} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByText('Lookup from knowledge graph'));
+    await screen.findByText(/No legal resources found/);
+
+    const body = JSON.parse(
+      (vi.mocked(global.fetch).mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body.endpoint).toBe(TEST_READ_TARGET.endpoints.ronl);
+  });
+
+  test('without a read target it shows the notice and makes no request', async () => {
+    getProcesses.mockReturnValue([]);
+    setReadTargetForTests(null);
+    global.fetch = vi.fn();
+
+    render(<RopaRecordEditor record={record()} onSave={vi.fn()} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByText('Lookup from knowledge graph'));
+
+    expect(await screen.findByText(NO_READ_TARGET_SERVICES_NOTICE)).toBeTruthy();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test('an empty result set shows a "no legal resources found" message', async () => {

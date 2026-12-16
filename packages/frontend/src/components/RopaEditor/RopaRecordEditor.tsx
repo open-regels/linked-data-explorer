@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 
 import { getConfig } from '../../config';
 import { useLockedAction } from '../../hooks/useAuth';
+import { getReadTarget, NO_READ_TARGET_SERVICES_NOTICE } from '../../readTarget';
 import { BpmnService } from '../../services/bpmnService';
 import { FormService } from '../../services/formService';
 import { DataCategory, RopaPersonalDataField, RopaRecord } from '../../types/ropa.types';
@@ -138,12 +139,16 @@ WHERE {
 }
 ORDER BY ?serviceTitle`;
 
+      const ronl = getReadTarget()?.endpoints.ronl;
+      if (!ronl) {
+        setLegalError(NO_READ_TARGET_SERVICES_NOTICE);
+        return;
+      }
       const res = await fetch(`${apiBase()}/v1/triplydb/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          endpoint:
-            'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql',
+          endpoint: ronl,
           query,
         }),
       });

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll } from 'vitest';
 
 import type { LdeConfig } from '../config';
+import type { ReadTarget } from '../readTarget';
 
 /**
  * The settings every test sees unless it sets its own: the development values
@@ -32,3 +33,15 @@ export function provideConfigWithoutDom(): void {
     delete scope.window;
   });
 }
+
+/** The read target every test sees unless it sets its own (default base, account stevengort). */
+export const TEST_READ_TARGET: ReadTarget = Object.freeze({
+  baseUrl: 'https://api.open-regels.triply.cc',
+  account: 'stevengort',
+  endpoints: Object.freeze({
+    dmnDiscovery:
+      'https://api.open-regels.triply.cc/datasets/stevengort/DMN-discovery/services/DMN-discovery/sparql',
+    ronl: 'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql',
+    facts: 'https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql',
+  }),
+});

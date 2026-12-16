@@ -83,7 +83,12 @@ vi.mock('./components/ShaclValidator', () => ({
 }));
 
 import App from './App';
-import { ALL_QUERIES, PRESET_ENDPOINTS, SAMPLE_QUERIES } from './utils/constants';
+import { NO_READ_TARGET_NOTICE, setReadTargetForTests } from './readTarget';
+import { TEST_READ_TARGET } from './test/runtimeConfig';
+import { ALL_QUERIES, presetEndpoints, SAMPLE_QUERIES } from './utils/constants';
+
+// The presets the app builds from the read target the tests set up (setup.ts).
+const PRESET_ENDPOINTS = presetEndpoints(import.meta.env.DEV, TEST_READ_TARGET);
 
 const VIEWMODE_STORAGE_KEY = 'linkedDataExplorer_activeView';
 
@@ -94,6 +99,8 @@ function endpointRow(name: string): HTMLElement {
 }
 
 afterEach(() => {
+  setReadTargetForTests(TEST_READ_TARGET);
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   localStorage.clear();
   executeSparqlQuery.mockReset();
@@ -362,6 +369,60 @@ describe('App — settings panel', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.click(screen.getByText('Reset Defaults'));
     expect(endpointRow(PRESET_ENDPOINTS[0].name)).toBeTruthy();
+  });
+
+  test('selects the DMN Discovery endpoint of the read target on load, without a notice', () => {
+    render(<App />);
+    expect(screen.getAllByPlaceholderText('Select or type endpoint URL')[0]).toHaveValue(
+      TEST_READ_TARGET.endpoints.dmnDiscovery
+    );
+    expect(screen.queryByText(NO_READ_TARGET_NOTICE)).not.toBeInTheDocument();
+  });
+
+  test('Reset Defaults restores the target presets and selection; a user-added endpoint is dropped as before', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByTitle('Settings'));
+    await userEvent.type(screen.getByPlaceholderText('Display Name (e.g. Local TripleDB)'), 'Mine');
+    await userEvent.type(
+      screen.getByPlaceholderText('SPARQL Endpoint URL'),
+      'https://mine.example.com/sparql'
+    );
+    await userEvent.click(
+      screen.getByPlaceholderText('SPARQL Endpoint URL').parentElement!.querySelector('button')!
+    );
+    expect(endpointRow('Mine')).toBeTruthy();
+    await userEvent.clear(screen.getAllByPlaceholderText('Select or type endpoint URL')[0]);
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByText('Reset Defaults'));
+
+    expect(screen.queryAllByText('Mine').find((el) => el.tagName === 'DIV')).toBeUndefined();
+    expect(endpointRow('DMN Discovery')).toBeTruthy();
+    expect(screen.getAllByPlaceholderText('Select or type endpoint URL')[0]).toHaveValue(
+      TEST_READ_TARGET.endpoints.dmnDiscovery
+    );
+  });
+
+  test('without a read target, the app renders, shows the notice, and offers Local Jena only (development build)', async () => {
+    setReadTargetForTests(null);
+    render(<App />);
+    await userEvent.click(screen.getByTitle('Settings'));
+
+    expect(screen.getByText(NO_READ_TARGET_NOTICE)).toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('Select or type endpoint URL')[0]).toHaveValue('');
+    expect(endpointRow('Local Jena')).toBeTruthy();
+    expect(screen.queryAllByText('DMN Discovery')).toHaveLength(0);
+    expect(screen.queryAllByText('RONL')).toHaveLength(0);
+  });
+
+  test('without a read target, a production build has no presets at all', async () => {
+    vi.stubEnv('DEV', false);
+    setReadTargetForTests(null);
+    render(<App />);
+    await userEvent.click(screen.getByTitle('Settings'));
+
+    expect(screen.getByText(NO_READ_TARGET_NOTICE)).toBeInTheDocument();
+    expect(screen.queryAllByText('Local Jena')).toHaveLength(0);
   });
 
   test('switching the DSO environment updates DsoExplorer and persists to localStorage', async () => {

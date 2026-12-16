@@ -43,6 +43,7 @@ const READERS: Record<string, () => Promise<unknown>> = {
   './components/DsoExplorer/DsoExplorer.tsx': () => import('./components/DsoExplorer/DsoExplorer'),
   './components/RopaEditor/RopaRecordEditor.tsx': () =>
     import('./components/RopaEditor/RopaRecordEditor'),
+  './readTarget.ts': () => import('./readTarget'),
   './services/assetService.ts': () => import('./services/assetService'),
   './services/auth.ts': () => import('./services/auth'),
   './services/bpmnService.ts': () => import('./services/bpmnService'),

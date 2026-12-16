@@ -27,7 +27,7 @@ function cacheKey(account: string, dataset: string): string {
 
 /**
  * Parse account and dataset from a TriplyDB SPARQL endpoint URL.
- * Example: https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql
+ * Example: <base>/datasets/<account>/facts/services/facts/sparql
  */
 function parseEndpoint(endpoint: string): { account: string; dataset: string } | null {
   const match = endpoint.match(/datasets\/([^/]+)\/([^/]+)/);

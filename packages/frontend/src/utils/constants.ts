@@ -1,30 +1,26 @@
-export const DEFAULT_ENDPOINT =
-  'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql';
+import type { ReadTarget } from '../readTarget';
 
-const ALL_PRESET_ENDPOINTS = [
-  { name: 'Local Jena', url: 'http://localhost:3030/ds/query' },
-  {
-    name: 'DMN Discovery',
-    url: 'https://api.open-regels.triply.cc/datasets/stevengort/DMN-discovery/services/DMN-discovery/sparql',
-  },
-  {
-    name: 'RONL',
-    url: 'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql',
-  },
-];
-
-/** The local preset only works where the backend allows local endpoints (#142). */
-export function presetEndpoints(isDev: boolean) {
-  return isDev
-    ? ALL_PRESET_ENDPOINTS
-    : ALL_PRESET_ENDPOINTS.filter((p) => p.url.startsWith('https://'));
+/**
+ * The preset endpoints: the local Jena (development only, #142) plus DMN
+ * Discovery and RONL from the backend's read target. Without a read target
+ * there are no TriplyDB presets, and the explorer says so.
+ */
+export function presetEndpoints(isDev: boolean, target: ReadTarget | null) {
+  const presets: { name: string; url: string }[] = [];
+  if (isDev) presets.push({ name: 'Local Jena', url: 'http://localhost:3030/ds/query' });
+  if (target) {
+    presets.push(
+      { name: 'DMN Discovery', url: target.endpoints.dmnDiscovery },
+      { name: 'RONL', url: target.endpoints.ronl }
+    );
+  }
+  return presets;
 }
 
-export const PRESET_ENDPOINTS = presetEndpoints(import.meta.env.DEV);
-
 /** Selected on load. By URL, not by index: the preset list differs between builds. */
-export const DEFAULT_SELECTED_ENDPOINT =
-  'https://api.open-regels.triply.cc/datasets/stevengort/DMN-discovery/services/DMN-discovery/sparql';
+export function defaultSelectedEndpoint(target: ReadTarget | null): string {
+  return target?.endpoints.dmnDiscovery ?? '';
+}
 
 export const COMMON_PREFIXES = `
 PREFIX cv: <http://data.europa.eu/m8g/>
