@@ -8,11 +8,22 @@ import { Request, Response, Router } from 'express';
 import cors from 'cors';
 
 import { OpenApiDocument, readOpenApiDocument } from '../openapi/document';
+import { publicBaseUrl, withServers } from '../openapi/servers';
+import config from '../utils/config';
 import { getErrorMessage } from '../utils/errors';
 import logger from '../utils/logger';
 import { sendProblem } from '../utils/problem';
 
-export function createOpenApiRouter(load: () => OpenApiDocument = readOpenApiDocument): Router {
+/**
+ * The stored document holds a placeholder server; each response gets `servers`
+ * set to where it was reached (PUBLIC_URL, else Host), so the image carries no
+ * tier hostname. The cached document is never mutated.
+ */
+export function createOpenApiRouter(
+  load: () => OpenApiDocument,
+  major: 'v1' | 'v2',
+  publicUrl: string | undefined
+): Router {
   const router = Router();
   let cached: OpenApiDocument | undefined;
 
@@ -44,7 +55,7 @@ export function createOpenApiRouter(load: () => OpenApiDocument = readOpenApiDoc
       // build.sha check now waits for the new process, so by the time anything
       // compares versions the read is no longer stale. Tracked on #210.
       cached ??= load();
-      res.json(cached);
+      res.json(withServers(cached, publicBaseUrl(req, publicUrl), major));
     } catch (err) {
       logger.error('[openapi] document unavailable', { error: getErrorMessage(err) });
       sendProblem(res, req, {
@@ -58,4 +69,4 @@ export function createOpenApiRouter(load: () => OpenApiDocument = readOpenApiDoc
   return router;
 }
 
-export default createOpenApiRouter();
+export default createOpenApiRouter(readOpenApiDocument, 'v1', config.publicUrl);

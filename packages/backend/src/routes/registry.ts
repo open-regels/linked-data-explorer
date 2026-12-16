@@ -28,6 +28,7 @@ import normsV2Routes from './norms.v2.routes';
 import shaclRoutes from './shacl.routes';
 import openapiRoutes, { createOpenApiRouter } from './openapi.routes';
 import { readOpenApiV2Document } from '../openapi/document';
+import config from '../utils/config';
 
 /** Logical grouping for the root page. New categories can be added; see
  *  CATEGORY_ORDER in utils/rootView.ts for render order. */
@@ -119,7 +120,7 @@ export const routeRegistry: ReadonlyArray<RouteDefinition> = [
   },
   {
     mount: '/v2/openapi.json',
-    router: createOpenApiRouter(readOpenApiV2Document),
+    router: createOpenApiRouter(readOpenApiV2Document, 'v2', config.publicUrl),
     summary: 'OpenAPI 3.1 description of the v2 routes',
     category: 'Discovery',
     publicCors: true,

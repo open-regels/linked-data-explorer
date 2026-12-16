@@ -541,3 +541,35 @@ describe('e2e-fixtures sync on ACC', () => {
     }
   });
 });
+
+describe('config.publicUrl (PUBLIC_URL)', () => {
+  test('is undefined when unset', () => {
+    expect(loadConfig({ PUBLIC_URL: '' }).publicUrl).toBeUndefined();
+  });
+
+  test('is the origin of an absolute http(s) URL', () => {
+    expect(loadConfig({ PUBLIC_URL: 'https://regels.example.org/' }).publicUrl).toBe(
+      'https://regels.example.org'
+    );
+    expect(loadConfig({ PUBLIC_URL: 'http://localhost:3001' }).publicUrl).toBe(
+      'http://localhost:3001'
+    );
+  });
+
+  test.each([
+    'regels.example.org',
+    'ftp://regels.example.org',
+    'https://regels.example.org/api',
+    'https://regels.example.org/?x=1',
+    'https://regels.example.org/#frag',
+    'https://regels.example.org?',
+  ])('fails start-up naming PUBLIC_URL for %j', (value) => {
+    expect(() => loadConfig({ PUBLIC_URL: value })).toThrow(/PUBLIC_URL/);
+  });
+
+  test('does not echo the value in the error', () => {
+    expect(() => loadConfig({ PUBLIC_URL: 'https://user:secret@regels.example.org' })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining('secret') })
+    );
+  });
+});
