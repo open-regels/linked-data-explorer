@@ -517,12 +517,6 @@
   ],
   "cooldownOverrides": [
     {
-      "package": "tar",
-      "version": "8.0.2",
-      "reason": "First version without the 19 high advisories of 1-3 December 2026 in the production tree. Published from GitHub Actions with provenance.",
-      "issue": 378
-    },
-    {
       "package": "cross-spawn",
       "version": "7.1.2",
       "reason": "Fixes the critical advisory GHSA-ghv9-86vm-4v8m (Windows, dev only). It has no provenance, so the code was compared with 7.0.6: only the cmd.exe escaping changed.",
