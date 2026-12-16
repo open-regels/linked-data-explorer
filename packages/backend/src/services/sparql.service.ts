@@ -3,6 +3,7 @@
 
 import axios, { AxiosInstance } from 'axios';
 import { config } from '../utils/config';
+import { assetsListUrl } from '../utils/triplydbAssets';
 import logger from '../utils/logger';
 import { createOutboundClient } from '../utils/outboundHttp';
 import {
@@ -1083,7 +1084,7 @@ SELECT ?service ?serviceTitle ?required ?requiredTitle WHERE {
   ): Promise<string | undefined> {
     try {
       // The SPARQL endpoint URL encodes the account and dataset in its path.
-      // Example: https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql
+      // Example: <base>/datasets/<account>/facts/services/facts/sparql
       // We extract these segments so we can build the assets API URL without
       // storing them as separate configuration values.
       const match = endpoint?.match(/datasets\/([^/]+)\/([^/]+)/);
@@ -1102,7 +1103,12 @@ SELECT ?service ?serviceTitle ?required ?requiredTitle WHERE {
       }
 
       // Fetch assets from TriplyDB
-      const assetsUrl = `https://api.open-regels.triply.cc/datasets/${account}/${dataset}/assets`;
+      // On the configured instance, not the endpoint's host.
+      const assetsUrl = assetsListUrl(account, dataset);
+      if (!assetsUrl) {
+        logger.debug('Configured TriplyDB base URL refused, not resolving logo');
+        return undefined;
+      }
       logger.debug('Fetching assets to resolve logo', {
         assetsUrl,
         filename,

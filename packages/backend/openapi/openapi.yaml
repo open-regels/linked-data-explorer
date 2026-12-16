@@ -2389,9 +2389,10 @@ paths:
     get:
       operationId: listTriplyDbAssets
       tags: [Discovery]
-      summary: List the assets of a dataset on the Open Regels TriplyDB instance
+      summary: List the assets of a dataset on the configured TriplyDB instance
       description: >-
-        Queries `https://api.open-regels.triply.cc`. A private dataset needs
+        Queries the TriplyDB instance the backend is configured for
+        (`TRIPLYDB_BASE_URL`). A private dataset needs
         a token, sent by the caller as an `Authorization: Bearer <token>`
         request header (not a query parameter, and not documented as an
         OpenAPI parameter object -- OpenAPI 3 parameters named `Authorization`

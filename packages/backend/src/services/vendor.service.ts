@@ -2,6 +2,7 @@ import axios from 'axios';
 import { VendorService as VendorServiceType } from '../types/vendor.types'; // Renamed import to avoid conflict
 import logger from '../utils/logger';
 import { getErrorMessage } from '../utils/errors';
+import { assetsListUrl, classifyAssetUrl, isConfiguredAssetHost } from '../utils/triplydbAssets';
 import { sparqlService } from './sparql.service';
 
 /**
@@ -227,18 +228,20 @@ ORDER BY ?basedOnIdentifier ?providerName
   ): Promise<string | undefined> {
     try {
       // Case 1: already a complete TriplyDB versioned URL — use directly.
-      // Pattern: https://api.open-regels.triply.cc/datasets/{account}/{dataset}/assets/{id}/{versionId}
-      const completeUrlPattern =
-        /^https?:\/\/api\..*\.triply\.cc\/datasets\/[^/]+\/[^/]+\/assets\/[^/]+\/[^/]+$/;
-      if (completeUrlPattern.test(logoPath)) {
+      // Pattern: <base>/datasets/{account}/{dataset}/assets/{id}/{versionId}
+      const kind = classifyAssetUrl(logoPath);
+      if (kind === 'complete') {
         logger.debug('Vendor logo is already complete URL', { logoPath });
         return logoPath;
       }
 
       // Case 2: incomplete TriplyDB URL — we know the filename but not the version ID.
-      // Pattern: https://open-regels.triply.cc/{account}/{dataset}/assets/{filename}
-      const incompleteUrlPattern = /^https?:\/\/.*\.triply\.cc\/[^/]+\/[^/]+\/assets\/[^/]+$/;
-      const isIncompleteUrl = incompleteUrlPattern.test(logoPath);
+      // Pattern: <UI host>/{account}/{dataset}/assets/{filename}
+      const isIncompleteUrl = kind === 'incomplete';
+      // An asset-shaped URL on a host that is not our instance (a vendor's own
+      // CDN) is kept as it is when our instance cannot resolve it; that host is
+      // never fetched.
+      const unresolved = isIncompleteUrl && !isConfiguredAssetHost(logoPath) ? logoPath : undefined;
 
       // Extract the bare filename from whichever format was provided.
       const filename = logoPath.split('/').pop();
@@ -257,13 +260,18 @@ ORDER BY ?basedOnIdentifier ?providerName
       const match = endpoint?.match(/datasets\/([^/]+)\/([^/]+)/);
       if (!match) {
         logger.debug('Could not extract account/dataset from endpoint', { endpoint });
-        return undefined;
+        return unresolved;
       }
 
       const [, account, dataset] = match;
 
       // Fetch assets from TriplyDB
-      const assetsUrl = `https://api.open-regels.triply.cc/datasets/${account}/${dataset}/assets`;
+      // On the configured instance, never the host of the logo URL or endpoint.
+      const assetsUrl = assetsListUrl(account, dataset);
+      if (!assetsUrl) {
+        logger.debug('Configured TriplyDB base URL refused, not resolving vendor logo');
+        return unresolved;
+      }
 
       logger.debug('Fetching assets to resolve vendor logo', {
         assetsUrl,
@@ -305,13 +313,15 @@ ORDER BY ?basedOnIdentifier ?providerName
         filename,
         availableAssets: assets.map((a) => a.assetName),
       });
-      return undefined;
+      return unresolved;
     } catch (error) {
       logger.warn('Failed to resolve vendor logo URL', {
         logoPath,
         error: getErrorMessage(error),
       });
-      return undefined;
+      return classifyAssetUrl(logoPath) === 'incomplete' && !isConfiguredAssetHost(logoPath)
+        ? logoPath
+        : undefined;
     }
   }
 }

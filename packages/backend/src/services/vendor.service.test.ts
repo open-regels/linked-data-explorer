@@ -12,6 +12,7 @@ jest.mock('./sparql.service', () => ({
   sparqlService: { executeSparqlQuery: jest.fn() },
 }));
 
+import { config } from '../utils/config';
 import { sparqlService } from './sparql.service';
 import { vendorService } from './vendor.service';
 
@@ -25,6 +26,18 @@ function binding(overrides: Record<string, { value: string }> = {}) {
     ...overrides,
   };
 }
+
+const savedBaseUrl = config.triplydb.baseUrl;
+const savedHosts = config.outbound.triplydbAllowedHosts;
+beforeAll(() => {
+  config.outbound.triplydbAllowedHosts = [...savedHosts, 'triply.example.org', 'api.example.org'];
+});
+afterAll(() => {
+  config.outbound.triplydbAllowedHosts = savedHosts;
+});
+afterEach(() => {
+  Object.assign(config.triplydb, { baseUrl: savedBaseUrl });
+});
 
 beforeEach(() => {
   mockExecuteSparqlQuery.mockReset();
@@ -151,6 +164,134 @@ describe('getAllVendorServices', () => {
         expect.objectContaining({ timeout: 5000 })
       );
       expect(result.provider.logoUrl).toBe('https://api.open-regels.triply.cc/.../logo.png/v2');
+    });
+
+    test('looks up assets on the configured base URL, for any host', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      mockAxiosGet.mockResolvedValue({
+        data: [
+          {
+            assetName: 'logo.png',
+            identifier: 'a',
+            versions: [{ id: 'v', url: 'https://triply.example.org/x/logo.png/v', fileSize: 1 }],
+          },
+        ],
+      });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: {
+          bindings: [
+            binding({
+              providerLogo: { value: 'https://triply.example.org/acc/mydataset/assets/logo.png' },
+            }),
+          ],
+        },
+      });
+
+      const [result] = await vendorService.getAllVendorServices(
+        'https://triply.example.org/datasets/acc/mydataset/sparql'
+      );
+
+      expect(mockAxiosGet).toHaveBeenCalledWith(
+        'https://triply.example.org/datasets/acc/mydataset/assets',
+        expect.objectContaining({ timeout: 5000 })
+      );
+      expect(result.provider.logoUrl).toBe('https://triply.example.org/x/logo.png/v');
+    });
+
+    test('an incomplete URL on another host makes it query only the configured base', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      mockAxiosGet.mockResolvedValue({ data: [] });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: {
+          bindings: [
+            binding({
+              providerLogo: { value: 'https://evil.example/acc/mydataset/assets/logo.png' },
+            }),
+          ],
+        },
+      });
+
+      await vendorService.getAllVendorServices(
+        'https://evil.example/datasets/acc/mydataset/sparql'
+      );
+
+      expect(mockAxiosGet).toHaveBeenCalledTimes(1);
+      expect(mockAxiosGet).toHaveBeenCalledWith(
+        'https://triply.example.org/datasets/acc/mydataset/assets',
+        expect.objectContaining({ timeout: 5000 })
+      );
+    });
+
+    test('an asset-shaped URL on a foreign host is kept when our instance has no such asset', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      const cdn = 'https://cdn.vendor.nl/media/brand/assets/logo.svg';
+      mockAxiosGet.mockResolvedValue({ data: [] });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: { bindings: [binding({ providerLogo: { value: cdn } })] },
+      });
+
+      const [result] = await vendorService.getAllVendorServices(
+        'https://triply.example.org/datasets/acc/mydataset/sparql'
+      );
+
+      expect(result.provider.logoUrl).toBe(cdn);
+      expect(mockAxiosGet).toHaveBeenCalledTimes(1);
+      expect(mockAxiosGet.mock.calls[0][0]).toBe(
+        'https://triply.example.org/datasets/acc/mydataset/assets'
+      );
+    });
+
+    test('a foreign asset-shaped URL is kept when the lookup fails', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      const cdn = 'https://cdn.vendor.nl/media/brand/assets/logo.svg';
+      mockAxiosGet.mockRejectedValue(new Error('down'));
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: { bindings: [binding({ providerLogo: { value: cdn } })] },
+      });
+
+      const [result] = await vendorService.getAllVendorServices(
+        'https://triply.example.org/datasets/acc/mydataset/sparql'
+      );
+
+      expect(result.provider.logoUrl).toBe(cdn);
+    });
+
+    test.each([
+      ['an http base', 'http://triply.example.org'],
+      ['a host outside the allowlist', 'https://not-allowed.example'],
+    ])('%s: no request is made, the foreign URL is kept', async (_n, base) => {
+      Object.assign(config.triplydb, { baseUrl: base });
+      const cdn = 'https://cdn.vendor.nl/media/brand/assets/logo.svg';
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: { bindings: [binding({ providerLogo: { value: cdn } })] },
+      });
+
+      const [result] = await vendorService.getAllVendorServices(
+        'https://triply.example.org/datasets/acc/mydataset/sparql'
+      );
+
+      expect(mockAxiosGet).not.toHaveBeenCalled();
+      expect(result.provider.logoUrl).toBe(cdn);
+    });
+
+    test('an own-host incomplete URL is undefined when the base is refused, no request made', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'http://triply.example.org' });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: {
+          bindings: [
+            binding({
+              providerLogo: { value: 'https://triply.example.org/acc/mydataset/assets/logo.png' },
+            }),
+          ],
+        },
+      });
+
+      const [result] = await vendorService.getAllVendorServices(
+        'https://triply.example.org/datasets/acc/mydataset/sparql'
+      );
+
+      expect(mockAxiosGet).not.toHaveBeenCalled();
+      expect(result.provider.logoUrl).toBeUndefined();
     });
 
     test('returns undefined when no filename can be extracted (trailing slash)', async () => {
