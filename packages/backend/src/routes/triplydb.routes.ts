@@ -42,32 +42,6 @@ router.get('/publish-target', requirePublishTarget, (_req: Request, res: Respons
   res.status(200).json(triplydbService.publishTarget());
 });
 
-/**
- * Reading needs the server's TriplyDB account (LDE #335), not a token.
- * Without it, or with a refused base URL, these routes answer 503.
- */
-export function requireReadTarget(req: Request, res: Response, next: NextFunction): void {
-  if (triplydbService.readTarget()) {
-    next();
-    return;
-  }
-  sendProblem(res, req, {
-    status: 503,
-    title: 'TriplyDB not configured',
-    detail: 'No TriplyDB is configured on this backend',
-  });
-}
-
-/**
- * GET /v1/triplydb/read-target
- * Where the explorers and editors read from: base URL, account and the SPARQL
- * endpoint of each fixed dataset. Public, and never the token.
- */
-router.get('/read-target', requireReadTarget, (_req: Request, res: Response) => {
-  res.set('API-Version', packageJson.version);
-  res.status(200).json(triplydbService.readTarget());
-});
-
 /** TriplyDB's own rule for dataset names; it also keeps a write inside the account. */
 export const DATASET_NAME = /^[A-Za-z0-9-]{1,40}$/;
 const GRAPH_PREFIX = 'https://regels.overheid.nl/graphs/';
