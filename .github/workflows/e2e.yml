@@ -113,9 +113,10 @@ jobs:
           retention-days: 7
 
   # The action's backend path (#425), which the TTL editor and RBA use: the
-  # whole stack with the backend built from this commit, then an author's
-  # deploy and evaluate against it. Not a required check: it guards the action
-  # for its consumers; E2E above already covers the services.
+  # whole stack with the backend from its default image (the stable release,
+  # by digest), then an author's deploy and evaluate against it. Not a
+  # required check: it guards the action for its consumers; E2E above already
+  # covers the services.
   stack-backend:
     name: Stack action (backend)
     runs-on: ubuntu-24.04

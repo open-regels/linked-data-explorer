@@ -82,10 +82,11 @@ while it runs.
 
 The backend listens on `127.0.0.1:<backend-port>` only: a browser, `curl` or
 Node on the runner reaches it at `backend-url`; a consumer's own containers do
-not. Its CORS list is `origins`, so an app served on one of those origins can
-call it directly. It inherits the job's environment apart from the settings
-the action sets, so leave settings such as `KEYCLOAK_REALM` or `LOG_LEVEL` out
-of the job's `env:`. The services take ports 8080 (Keycloak) and 5432
+not, unless they run on the host network too. Its CORS list is `origins`, so an
+app served on one of those origins can call it directly. It runs in a
+container, so the job's `env:` does not reach it: it sees only the settings in
+`backend-env.json`, the per-run ones the action sets (port, origins, Keycloak,
+Operaton, database) and the image's own defaults. The services take ports 8080 (Keycloak) and 5432
 (Postgres): do not run a service of your own on them.
 
 ## When it fails

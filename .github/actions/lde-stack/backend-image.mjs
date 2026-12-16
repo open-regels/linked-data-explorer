@@ -21,6 +21,9 @@ export function checkBackendImage(ref) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     checkBackendImage(process.argv[2] ?? "");
+    // The action accepts the image only on this line: a guard above that does
+    // not match (a symlinked path) prints nothing, and the action refuses.
+    console.log("ok");
   } catch (err) {
     console.error(`::error::lde-stack: ${err.message}`);
     process.exit(1);

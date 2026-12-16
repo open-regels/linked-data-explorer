@@ -74,7 +74,8 @@ runs:
           [[ "${pair#*=}" =~ ^[0-9]+$ ]] || fail "${pair%%=*} must be a port number, not '${pair#*=}'"
         done
         if [ "$BACKEND" = true ]; then
-          node "$GITHUB_ACTION_PATH/backend-image.mjs" "$BACKEND_IMAGE"
+          [ "$(node "$GITHUB_ACTION_PATH/backend-image.mjs" "$BACKEND_IMAGE")" = ok ] ||
+            fail "backend-image was not checked; refusing to start it"
         fi
 
     # The realm as committed, with the consumer's origins on its public clients.

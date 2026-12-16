@@ -3,6 +3,8 @@
 // consumer; the backend's fixed settings must not drift from the harness's.
 import './test-env.ts';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BACKEND_ENV } from '../playwright.config.ts';
@@ -123,4 +125,36 @@ test("the action's default backend image is the compose stack's pin", () => {
   const composePin = env.match(/^LDE_BACKEND_IMAGE=(.+)$/m)?.[1]?.trim();
   assert.ok(composePin, 'LDE_BACKEND_IMAGE in deploy/compose/.env.example');
   assert.equal(actionDefault, composePin);
+});
+
+// The action accepts the image only when the check prints ok: a CLI guard that
+// does not run (a symlinked action path) prints nothing, and the action
+// refuses, instead of starting an unchecked image.
+const CHECK = fileURLToPath(
+  new URL('../../../.github/actions/lde-stack/backend-image.mjs', import.meta.url)
+);
+const runCheck = (ref: string) => spawnSync(process.execPath, [CHECK, ref], { encoding: 'utf8' });
+
+test('the image check prints ok for a pinned backend image, and only then', () => {
+  const good = runCheck(STABLE);
+  assert.equal(good.status, 0);
+  assert.equal(good.stdout.trim(), 'ok');
+  const bad = runCheck('ghcr.io/open-regels/lde-backend:stable');
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stdout.trim(), '');
+  assert.match(
+    bad.stderr,
+    /::error::lde-stack: backend-image "ghcr.io\/open-regels\/lde-backend:stable"/
+  );
+});
+
+test("the action accepts the image only on the check's ok", () => {
+  const action = readFileSync(
+    new URL('../../../.github/actions/lde-stack/action.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    action,
+    /\[ "\$\(node "\$GITHUB_ACTION_PATH\/backend-image\.mjs" "\$BACKEND_IMAGE"\)" = ok \] \|\|/
+  );
 });
