@@ -1,0 +1,282 @@
+# The Linked Data Explorer and the TTL editor, run by an organisation from the
+# published images. See docs/organisation-guide.md and README.md here.
+#
+#   cp .env.example .env            # then fill in the secrets
+#   docker compose --profile own up -d   # with a local Keycloak, Operaton, PostgreSQL
+#   docker compose up -d                 # with your own (or our) services, set in .env
+#
+# Every setting comes from .env. Our three images are pinned there; the
+# third-party images are pinned here, by version and digest.
+
+# Docker's own log of each container, rotated: the console output is the log.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  # ---- always ---------------------------------------------------------------
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      # Container and host port are the same: the backend reaches Keycloak
+      # through Caddy at the URL the browser uses, port included.
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+    environment:
+      LDE_URL: ${LDE_URL:?set LDE_URL in .env}
+      EDITOR_URL: ${EDITOR_URL:?set EDITOR_URL in .env}
+      LOCAL_KEYCLOAK_URL: ${LOCAL_KEYCLOAK_URL:?set LOCAL_KEYCLOAK_URL in .env}
+      LOCAL_OPERATON_URL: ${LOCAL_OPERATON_URL:?set LOCAL_OPERATON_URL in .env}
+      # Who reaches Keycloak's admin console and Operaton (see the Caddyfile).
+      # Unset: private_ranges. Set but empty: no one.
+      ADMIN_ALLOW: ${ADMIN_ALLOW-private_ranges}
+      # operaton-engine-rest.caddy: the engine, and the read-only account the
+      # public paths are forwarded as (own profile; see operaton-accounts).
+      OPERATON_UPSTREAM: operaton:8080
+      OPERATON_PUBLIC_READER_PASSWORD: ${OPERATON_PUBLIC_READER_PASSWORD:-}
+    # The Basic credentials of publicReader, computed here so .env holds only
+    # the password.
+    command:
+      - sh
+      - -c
+      - |
+        OPERATON_PUBLIC_READER_AUTH=$$(printf '%s' "publicReader:$$OPERATON_PUBLIC_READER_PASSWORD" | base64 | tr -d '\n')
+        export OPERATON_PUBLIC_READER_AUTH
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./operaton-engine-rest.caddy:/etc/caddy/operaton-engine-rest.caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        aliases:
+          - ${LOCAL_KEYCLOAK_HOST:?set LOCAL_KEYCLOAK_HOST in .env}
+    logging: *logging
+
+  lde-backend:
+    image: ${LDE_BACKEND_IMAGE:?set LDE_BACKEND_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      # The tier label on /v1/health; prod also makes the backend refuse to
+      # start without the Operaton credentials and KEYCLOAK_URL.
+      DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-prod}
+      # Where the backend is reached from outside: the explorer's origin.
+      PUBLIC_URL: ${LDE_URL}
+      # The explorer, and the TTL editor, which calls this backend too.
+      CORS_ORIGIN: ${LDE_URL},${EDITOR_URL}
+      DATABASE_URL: ${DATABASE_URL:-}
+      OPERATON_BASE_URL: ${OPERATON_BASE_URL:?set OPERATON_BASE_URL in .env}
+      OPERATON_USERNAME: ${OPERATON_USERNAME:?set OPERATON_USERNAME in .env}
+      OPERATON_PASSWORD: ${OPERATON_PASSWORD:?set OPERATON_PASSWORD in .env}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?set KEYCLOAK_URL in .env}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      AUTH_CLIENTS: ${AUTH_CLIENTS:-linked-data-explorer,ttl-editor}
+      TRIPLYDB_BASE_URL: ${TRIPLYDB_BASE_URL:-}
+      TRIPLYDB_ACCOUNT: ${TRIPLYDB_ACCOUNT:-}
+      TRIPLYDB_ENDPOINT: ${TRIPLYDB_ENDPOINT:-}
+      TRIPLYDB_ALLOWED_HOSTS: ${TRIPLYDB_ALLOWED_HOSTS:-}
+      TRIPLYDB_API_TOKEN: ${TRIPLYDB_API_TOKEN:-}
+      DSO_API_KEY: ${DSO_API_KEY:-}
+      DSO_API_KEY_PROD: ${DSO_API_KEY_PROD:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # The backend also writes logs/combined.log and logs/error.log, which never
+    # rotate. Kept in memory and capped; the same lines are in `docker compose logs`.
+    tmpfs:
+      - /app/logs:size=64m,uid=1000,gid=1000,mode=0755
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
+      operaton:
+        condition: service_healthy
+        required: false
+    logging: *logging
+
+  lde-frontend:
+    image: ${LDE_FRONTEND_IMAGE:?set LDE_FRONTEND_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: ${LDE_URL}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      KEYCLOAK_CLIENT_ID: ${LDE_KEYCLOAK_CLIENT_ID:-linked-data-explorer}
+      CPSV_EDITOR_URL: ${EDITOR_URL}
+    logging: *logging
+
+  ttl-editor:
+    image: ${TTL_EDITOR_IMAGE:?set TTL_EDITOR_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: ${LDE_URL}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      KEYCLOAK_CLIENT_ID: ${EDITOR_KEYCLOAK_CLIENT_ID:-ttl-editor}
+      OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
+    logging: *logging
+
+  # ---- profile own: a local Keycloak, Operaton and PostgreSQL ----------------
+  # For evaluation. An organisation that runs its own in production runs them
+  # properly (see docs/organisation-guide.md).
+
+  # Refuses to start the profile while a secret is empty or still a change-me
+  # placeholder from .env.example.
+  preflight:
+    profiles: [own]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    entrypoint:
+      - sh
+      - -c
+      - |
+        fail=0
+        for name in POSTGRES_PASSWORD LDE_DB_PASSWORD OPERATON_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD OPERATON_PASSWORD OPERATON_PUBLIC_READER_PASSWORD; do
+          value=$$(printenv "$$name" || true)
+          case "$$value" in
+            '' | change-me*) echo "preflight: set $$name in .env (generate one: openssl rand -hex 24)" >&2; fail=1 ;;
+          esac
+        done
+        [ "$$fail" = 0 ] && echo "preflight: secrets set"
+        exit "$$fail"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      LDE_DB_PASSWORD: ${LDE_DB_PASSWORD:-}
+      OPERATON_DB_PASSWORD: ${OPERATON_DB_PASSWORD:-}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      OPERATON_PASSWORD: ${OPERATON_PASSWORD:-}
+      OPERATON_PUBLIC_READER_PASSWORD: ${OPERATON_PUBLIC_READER_PASSWORD:-}
+    restart: "no"
+
+  postgres:
+    profiles: [own]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      LDE_DB_PASSWORD: ${LDE_DB_PASSWORD:-}
+      OPERATON_DB_PASSWORD: ${OPERATON_DB_PASSWORD:-}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    healthcheck:
+      # -h: the entrypoint's first, socket-only server would answer too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # Operaton with its login and authorization checks on, on the profile's
+  # PostgreSQL. Its first start creates the admin account OPERATON_USERNAME,
+  # which the backend also uses. The example application is off: on an empty
+  # database it fails to start with authorization on.
+  operaton:
+    profiles: [own]
+    image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Amsterdam
+      DB_DRIVER: org.postgresql.Driver
+      DB_URL: jdbc:postgresql://postgres:5432/operaton
+      DB_USERNAME: operaton
+      DB_PASSWORD: ${OPERATON_DB_PASSWORD:-}
+      OPERATON_BPM_ADMINUSER_ID: ${OPERATON_USERNAME:-}
+      OPERATON_BPM_ADMINUSER_PASSWORD: ${OPERATON_PASSWORD:-}
+      JAVA_OPTS: >-
+        -XX:MaxRAMPercentage=70.0
+        -Doperaton.bpm.run.auth.enabled=true
+        -Doperaton.bpm.authorization.enabled=true
+        -Doperaton.bpm.run.cors.enabled=false
+        -Doperaton.bpm.run.example.enabled=false
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "timeout 1 bash -c '</dev/tcp/127.0.0.1/8080' && exit 0 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # One-shot: the read-only account publicReader and its permissions (read
+  # process, decision and decision-requirements definitions and deployments;
+  # evaluate decisions), with the script ronl-business-api uses for the same
+  # engine set-up (deployment/vm/operaton/provision-accounts.sh, copied
+  # unchanged). Idempotent: creates only what is missing, never changes a
+  # password. SERVICE_ACCOUNTS stays empty: the backend uses the admin account.
+  operaton-accounts:
+    profiles: [own]
+    image: curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+    entrypoint: ["sh", "/provision-accounts.sh"]
+    volumes:
+      - ./operaton/provision-accounts.sh:/provision-accounts.sh:ro
+    environment:
+      OPERATON_URL: http://operaton:8080/engine-rest
+      OPERATON_ADMIN_USER: ${OPERATON_USERNAME:-}
+      OPERATON_ADMIN_PASSWORD: ${OPERATON_PASSWORD:-}
+      SERVICE_ACCOUNTS: ""
+      EXISTING_ADMIN_MEMBERS: ""
+      PUBLIC_READER_PASSWORD: ${OPERATON_PUBLIC_READER_PASSWORD:-}
+    depends_on:
+      operaton:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  # Keycloak in development mode (start-dev: its own H2 database in the
+  # keycloak-data volume). The realm ronl is imported on the first start only,
+  # with the two public clients set to LDE_URL and EDITOR_URL.
+  keycloak:
+    profiles: [own]
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      # The one URL Keycloak answers as, the token issuer included.
+      KC_HOSTNAME_URL: ${LOCAL_KEYCLOAK_URL}
+      KC_HOSTNAME_ADMIN_URL: ${LOCAL_KEYCLOAK_URL}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY: edge
+      KC_HEALTH_ENABLED: "true"
+      # Read by the realm import (${LDE_URL} and ${EDITOR_URL} in the realm file).
+      LDE_URL: ${LDE_URL}
+      EDITOR_URL: ${EDITOR_URL}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/ronl-realm.json:/opt/keycloak/data/import/ronl-realm.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  keycloak-data:

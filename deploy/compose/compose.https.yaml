@@ -1,0 +1,18 @@
+# HTTPS on a server: Caddy's automatic HTTPS needs ports 80 and 443 on every
+# address. Add this file after compose.yaml, with https:// URLs in .env (see
+# docs/organisation-guide.md, "HTTPS on a server"):
+#
+#   docker compose -f compose.yaml -f compose.https.yaml up -d
+#   docker compose -f compose.yaml -f compose.https.yaml --profile own up -d
+#
+# or set COMPOSE_FILE=compose.yaml:compose.https.yaml in .env (Linux, macOS)
+# and leave out the -f options. Caddy keeps its certificates in the caddy-data
+# volume of compose.yaml. Needs Docker Compose 2.24.4 or later (!override).
+
+services:
+  caddy:
+    # Replaces the single HTTP_PORT mapping of compose.yaml.
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
