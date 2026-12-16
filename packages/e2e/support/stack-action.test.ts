@@ -3,9 +3,12 @@
 // consumer; the backend's fixed settings must not drift from the harness's.
 import './test-env.ts';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BACKEND_ENV } from '../playwright.config.ts';
+import { checkBackendImage } from '../../../.github/actions/lde-stack/backend-image.mjs';
 import { withOrigins } from '../../../.github/actions/lde-stack/realm-origins.mjs';
 
 type Client = {
@@ -74,4 +77,84 @@ test("the action's backend settings are the harness's", () => {
   ) as Record<string, string>;
   assert.deepEqual([...Object.keys(fixed), ...PER_RUN].sort(), Object.keys(BACKEND_ENV).sort());
   for (const [key, value] of Object.entries(fixed)) assert.equal(value, BACKEND_ENV[key], key);
+});
+
+// The backend image a consumer starts (#425, image follow-up): a GHCR backend
+// build pinned by digest, never a moving tag; and the action's default is the
+// compose stack's pin, so a release moves both or the check fails.
+const STABLE =
+  'ghcr.io/open-regels/lde-backend:2026.12.6@sha256:adec8c1def0732bbb5474967f9ff451a3c6942da536c85888f6515639aadbcd3';
+const DIGEST = 'a'.repeat(64);
+
+test('a backend image pinned by digest is accepted, stable or an acc build', () => {
+  assert.equal(checkBackendImage(STABLE), STABLE);
+  const acc = `ghcr.io/open-regels/lde-backend:sha-0123abc@sha256:${DIGEST}`;
+  assert.equal(checkBackendImage(acc), acc);
+});
+
+test('any other backend image is refused by name', () => {
+  for (const bad of [
+    'ghcr.io/open-regels/lde-backend:2026.12.6',
+    'ghcr.io/open-regels/lde-backend:stable',
+    `ghcr.io/open-regels/lde-backend:2026.12.6@sha256:${'A'.repeat(64)}`,
+    `ghcr.io/open-regels/lde-backend:2026.12.6@sha256:${'a'.repeat(63)}`,
+    `ghcr.io/open-regels/lde-frontend:2026.12.6@sha256:${DIGEST}`,
+    `docker.io/library/node:24@sha256:${DIGEST}`,
+  ]) {
+    assert.throws(
+      () => checkBackendImage(bad),
+      (e: Error) => e.message.includes(bad),
+      bad
+    );
+  }
+  assert.throws(() => checkBackendImage(''), /backend-image/);
+});
+
+test("the action's default backend image is the compose stack's pin", () => {
+  const action = readFileSync(
+    new URL('../../../.github/actions/lde-stack/action.yml', import.meta.url),
+    'utf8'
+  );
+  const env = readFileSync(
+    new URL('../../../deploy/compose/.env.example', import.meta.url),
+    'utf8'
+  );
+  const actionDefault = action.match(
+    /^ {2}backend-image:\n(?: {4}.*\n)*? {4}default: "?([^"\n]+)"?$/m
+  )?.[1];
+  const composePin = env.match(/^LDE_BACKEND_IMAGE=(.+)$/m)?.[1]?.trim();
+  assert.ok(composePin, 'LDE_BACKEND_IMAGE in deploy/compose/.env.example');
+  assert.equal(actionDefault, composePin);
+});
+
+// The action accepts the image only when the check prints ok: a CLI guard that
+// does not run (a symlinked action path) prints nothing, and the action
+// refuses, instead of starting an unchecked image.
+const CHECK = fileURLToPath(
+  new URL('../../../.github/actions/lde-stack/backend-image.mjs', import.meta.url)
+);
+const runCheck = (ref: string) => spawnSync(process.execPath, [CHECK, ref], { encoding: 'utf8' });
+
+test('the image check prints ok for a pinned backend image, and only then', () => {
+  const good = runCheck(STABLE);
+  assert.equal(good.status, 0);
+  assert.equal(good.stdout.trim(), 'ok');
+  const bad = runCheck('ghcr.io/open-regels/lde-backend:stable');
+  assert.equal(bad.status, 1);
+  assert.equal(bad.stdout.trim(), '');
+  assert.match(
+    bad.stderr,
+    /::error::lde-stack: backend-image "ghcr.io\/open-regels\/lde-backend:stable"/
+  );
+});
+
+test("the action accepts the image only on the check's ok", () => {
+  const action = readFileSync(
+    new URL('../../../.github/actions/lde-stack/action.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(
+    action,
+    /\[ "\$\(node "\$GITHUB_ACTION_PATH\/backend-image\.mjs" "\$BACKEND_IMAGE"\)" = ok \] \|\|/
+  );
 });

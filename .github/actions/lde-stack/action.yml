@@ -13,8 +13,14 @@ inputs:
     description: "'true' to start Postgres (database lde_e2e on 5432)."
     default: "false"
   backend:
-    description: "'true' to build and start the LDE backend from this action's commit. Needs Node 24 on the PATH."
+    description: "'true' to start the LDE backend from backend-image, as the container lde-backend."
     default: "false"
+  backend-image:
+    description: >-
+      With backend 'true': the backend image, ghcr.io/open-regels/lde-backend:<tag>@sha256:<digest>.
+      The stable release by default (the compose stack's pin, moved at each release); an acc build
+      (sha-<commit>) when unreleased work is needed. A digest is required.
+    default: "ghcr.io/open-regels/lde-backend:2026.12.6@sha256:adec8c1def0732bbb5474967f9ff451a3c6942da536c85888f6515639aadbcd3"
   backend-port:
     description: Port for the backend.
     default: "3001"
@@ -58,6 +64,7 @@ runs:
         BACKEND: ${{ inputs.backend }}
         BACKEND_PORT: ${{ inputs.backend-port }}
         OPERATON_PORT: ${{ inputs.operaton-port }}
+        BACKEND_IMAGE: ${{ inputs.backend-image }}
       run: |
         fail() { echo "::error::lde-stack: $1"; exit 1; }
         for pair in "postgres=$POSTGRES" "backend=$BACKEND"; do
@@ -67,8 +74,8 @@ runs:
           [[ "${pair#*=}" =~ ^[0-9]+$ ]] || fail "${pair%%=*} must be a port number, not '${pair#*=}'"
         done
         if [ "$BACKEND" = true ]; then
-          major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo none)
-          [ "$major" = 24 ] || fail "backend: 'true' needs Node 24 on the PATH (found: $major). Run actions/setup-node first."
+          [ "$(node "$GITHUB_ACTION_PATH/backend-image.mjs" "$BACKEND_IMAGE")" = ok ] ||
+            fail "backend-image was not checked; refusing to start it"
         fi
 
     # The realm as committed, with the consumer's origins on its public clients.
@@ -107,17 +114,6 @@ runs:
           -e POSTGRES_PASSWORD=ci-only-lde-e2e-db-password \
           ghcr.io/open-regels/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
 
-    # While the containers boot: the backend at this action's own commit.
-    - name: Build the backend
-      if: inputs.backend == 'true'
-      shell: bash
-      run: |
-        cd "$GITHUB_ACTION_PATH/../../.."
-        # --include=dev: a consumer job with NODE_ENV=production would otherwise
-        # skip the TypeScript compiler and fail the build with an unclear error.
-        npm ci --include=dev --workspace=@linked-data-explorer/backend --include-workspace-root
-        npm run build --workspace=@linked-data-explorer/backend
-
     - name: Wait for the services
       shell: bash
       env:
@@ -135,8 +131,10 @@ runs:
             docker exec lde-postgres pg_isready -h 127.0.0.1 -U lde_e2e -d lde_e2e
         fi
 
-    # The minimal CI environment of LDE's harness (backend-env.json), from a
-    # folder without a .env, its log to a file.
+    # The backend image (backend-image, pinned by digest) with the minimal CI
+    # environment of LDE's harness (backend-env.json). On the host network it
+    # reaches the services on localhost, as the token issuer expects, and
+    # listens on 127.0.0.1 only. Its log follows into a file for backend-log.
     - name: Start the backend
       if: inputs.backend == 'true'
       shell: bash
@@ -145,29 +143,31 @@ runs:
         POSTGRES: ${{ inputs.postgres }}
         BACKEND_PORT: ${{ inputs.backend-port }}
         OPERATON_PORT: ${{ inputs.operaton-port }}
+        BACKEND_IMAGE: ${{ inputs.backend-image }}
       run: |
-        root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
+        args=()
         while IFS='=' read -r key value; do
-          export "$key=$value"
+          args+=(-e "$key=$value")
         done < <(node -e 'for (const [k, v] of Object.entries(require(process.argv[1]))) console.log(`${k}=${v}`)' \
           "$GITHUB_ACTION_PATH/backend-env.json")
-        export PORT="$BACKEND_PORT"
-        export CORS_ORIGIN="$ORIGINS"
-        export KEYCLOAK_URL=http://localhost:8080
-        export OPERATON_BASE_URL="http://localhost:$OPERATON_PORT/engine-rest"
-        export OPERATON_USERNAME= OPERATON_PASSWORD=
         if [ "$POSTGRES" = true ]; then
-          export DATABASE_URL=postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
+          database=postgresql://lde_e2e:ci-only-lde-e2e-db-password@localhost:5432/lde_e2e
         else
-          export DATABASE_URL=
+          database=
         fi
-        mkdir -p "$RUNNER_TEMP/lde-backend"
-        cd "$RUNNER_TEMP/lde-backend"
-        nohup node "$root/packages/backend/dist/index.js" > "$RUNNER_TEMP/lde-backend.log" 2>&1 &
-        # A backend that exits at start-up fails the wait at once, not at 120 s.
-        if ! WAIT_PID=$! "$GITHUB_ACTION_PATH/wait-for.sh" "The LDE backend" 120 - \
+        args+=(
+          -e "PORT=$BACKEND_PORT"
+          -e "CORS_ORIGIN=$ORIGINS"
+          -e KEYCLOAK_URL=http://localhost:8080
+          -e "OPERATON_BASE_URL=http://localhost:$OPERATON_PORT/engine-rest"
+          -e OPERATON_USERNAME= -e OPERATON_PASSWORD=
+          -e "DATABASE_URL=$database"
+        )
+        docker run -d --name lde-backend --network host "${args[@]}" "$BACKEND_IMAGE" > /dev/null
+        nohup docker logs -f lde-backend > "$RUNNER_TEMP/lde-backend.log" 2>&1 &
+        # A container that stops at start-up fails the wait at once, not at 120 s.
+        if ! WAIT_CONTAINER=lde-backend "$GITHUB_ACTION_PATH/wait-for.sh" "The LDE backend" 120 lde-backend \
           curl -fsS --max-time 2 "http://localhost:$BACKEND_PORT/v1/health/ready"; then
-          tail -200 "$RUNNER_TEMP/lde-backend.log" || true
           exit 1
         fi
 
