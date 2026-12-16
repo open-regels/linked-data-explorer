@@ -85,6 +85,10 @@ and listen on port 8080. Neither contains a secret, and none of our tier
 hostnames is configured in either image; every setting arrives through the
 environment at start-up.
 
+To run them, with the TTL editor, start from the compose stack in
+[`deploy/compose/`](deploy/compose/) and the
+[organisation guide](docs/organisation-guide.md).
+
 Tags, the same for both images:
 
 - `sha-<full commit sha>` for each published commit (with quick successive pushes
