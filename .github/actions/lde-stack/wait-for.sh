@@ -5,12 +5,18 @@
 # service, the last 200 lines of the container's log (unless -), exit 1.
 # WAIT_PID, when set, names a process the wait depends on: if it has exited,
 # the wait fails at once instead of at its bound.
+# WAIT_CONTAINER does the same for a container: stopped means failed.
 set -euo pipefail
 name="$1" seconds="$2" container="$3"
 shift 3
 end=$((SECONDS + seconds))
 while [ "$SECONDS" -lt "$end" ]; do
   if [ -n "${WAIT_PID:-}" ] && ! kill -0 "$WAIT_PID" 2>/dev/null; then
+    echo "::error::$name exited before it became ready"
+    exit 1
+  fi
+  if [ -n "${WAIT_CONTAINER:-}" ] &&
+    [ "$(docker inspect -f '{{.State.Running}}' "$WAIT_CONTAINER" 2>/dev/null)" != true ]; then
     echo "::error::$name exited before it became ready"
     exit 1
   fi

@@ -320,11 +320,18 @@ and no host off the runner, so a run never writes to a development or
 production library.
 
 Since #425 a second job, `Stack action (backend)`, runs the action as the
-TTL editor and RBA will: with the backend built from the commit, then an
-author's deploy and evaluate against it. Same permissions (`contents: read`),
+TTL editor and RBA will: with the backend, then an author's deploy and
+evaluate against it. Same permissions (`contents: read`),
 no secrets. It is not a required check: it guards the action for its
 consumers, and `E2E` already covers the services. A consumer pins the action
-by commit SHA, which also fixes the backend it builds.
+by commit SHA, which also fixes the backend it starts: the image
+`backend-image` names, by default `ghcr.io/open-regels/lde-backend` at the
+stable release, by version and digest, signed with build provenance like every
+image this repository publishes. It is the same pin as `LDE_BACKEND_IMAGE` in
+`deploy/compose/.env.example`; a support test fails when the two differ, and
+`/bump-release` step 8 moves both. An `acc` build can be named instead, by
+digest; the action refuses a tag without one, or another image. Nothing is
+built in the consumer's job.
 
 The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
 (`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`

@@ -1,6 +1,6 @@
 # The stack action starts the backend image (#425, follow-up) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** `backend: 'true'` starts the pinned backend image instead of building from source; the TTL editor moves its pin.
 
@@ -35,26 +35,26 @@
 
 **Interfaces:** Produces `checkBackendImage(ref: string): string` (returns `ref`, throws an `Error` naming the value otherwise) and the CLI `node backend-image.mjs <ref>` (exit 1 with `::error::`).
 
-- [ ] **Step 1: Write the failing tests:** accepted: the default pin, an `acc` build `…:sha-0123abc@sha256:<64 hex>`. Refused, each naming the value: `…:2026.12.6` (no digest), `…:stable`, `…@sha256:ABC…` (uppercase), a 63-hex digest, `ghcr.io/open-regels/lde-frontend:…@sha256:…`, `docker.io/library/node:24@sha256:…`, an empty string. And: the `default:` of `backend-image` in `action.yml` equals `LDE_BACKEND_IMAGE` in `deploy/compose/.env.example` (read both files as text).
-- [ ] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: FAIL (module missing; `backend-image` not in `action.yml`).
-- [ ] **Step 3: Implement** the module and CLI; add the input to `action.yml` with the default above (the pin test then passes).
-- [ ] **Step 4: Run** the support checks. Expected: PASS.
+- [x] **Step 1: Write the failing tests:** accepted: the default pin, an `acc` build `…:sha-0123abc@sha256:<64 hex>`. Refused, each naming the value: `…:2026.12.6` (no digest), `…:stable`, `…@sha256:ABC…` (uppercase), a 63-hex digest, `ghcr.io/open-regels/lde-frontend:…@sha256:…`, `docker.io/library/node:24@sha256:…`, an empty string. And: the `default:` of `backend-image` in `action.yml` equals `LDE_BACKEND_IMAGE` in `deploy/compose/.env.example` (read both files as text).
+- [x] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: FAIL (module missing; `backend-image` not in `action.yml`).
+- [x] **Step 3: Implement** the module and CLI; add the input to `action.yml` with the default above (the pin test then passes).
+- [x] **Step 4: Run** the support checks. Expected: PASS.
 
 ### Task 2: the wait fails at once when its container stops
 
 **Files:** Modify `.github/actions/lde-stack/wait-for.sh`, `packages/e2e/support/wait-for.test.ts`.
 
-- [ ] **Step 1: Write the failing test:** with a fake `docker` first on the `PATH` that answers `docker inspect -f '{{.State.Running}}' lde-backend` with `false`, `WAIT_CONTAINER=lde-backend wait-for.sh "The LDE backend" 60 - false` fails within 8 s with "The LDE backend exited before it became ready". With the fake answering `true`, the bound still applies (3 s).
-- [ ] **Step 2: Run** the support checks. Expected: FAIL (waits the full bound).
-- [ ] **Step 3: Implement** `WAIT_CONTAINER` beside `WAIT_PID`.
-- [ ] **Step 4: Run** the support checks. Expected: PASS.
+- [x] **Step 1: Write the failing test:** with a fake `docker` first on the `PATH` that answers `docker inspect -f '{{.State.Running}}' lde-backend` with `false`, `WAIT_CONTAINER=lde-backend wait-for.sh "The LDE backend" 60 - false` fails within 8 s with "The LDE backend exited before it became ready". With the fake answering `true`, the bound still applies (3 s).
+- [x] **Step 2: Run** the support checks. Expected: FAIL (waits the full bound).
+- [x] **Step 3: Implement** `WAIT_CONTAINER` beside `WAIT_PID`.
+- [x] **Step 4: Run** the support checks. Expected: PASS.
 
 ### Task 3: the action starts the container; records
 
 **Files:** Modify `.github/actions/lde-stack/action.yml`, `.github/actions/lde-stack/README.md`, `SECURITY-PIPELINE.md`, `.claude/commands/bump-release.md` (step 8).
 
-- [ ] **Step 1: The action.** The input check runs `node backend-image.mjs "$BACKEND_IMAGE"` when `backend` is `true`, and drops the Node 24 check. Remove `Build the backend`. `Start the backend`: build the `-e` list from `backend-env.json` and the per-run values, `docker run -d --name lde-backend --network host … "$BACKEND_IMAGE"`, start `docker logs -f lde-backend > "$RUNNER_TEMP/lde-backend.log" 2>&1 &`, then wait with `WAIT_CONTAINER=lde-backend`; on failure `docker logs --tail 200 lde-backend`. Update the input descriptions.
-- [ ] **Step 2: Records.** README: `backend-image` (default, the `acc` form, digest required), the container `lde-backend` and the cleanup snippet, no Node needed, the cost. `SECURITY-PIPELINE.md`: the backend image pinned by version and digest, equal to the compose pin, signed with provenance; no build in consumers. Step 8 of `/bump-release`: move the action's default together with `LDE_BACKEND_IMAGE`.
+- [x] **Step 1: The action.** The input check runs `node backend-image.mjs "$BACKEND_IMAGE"` when `backend` is `true`, and drops the Node 24 check. Remove `Build the backend`. `Start the backend`: build the `-e` list from `backend-env.json` and the per-run values, `docker run -d --name lde-backend --network host … "$BACKEND_IMAGE"`, start `docker logs -f lde-backend > "$RUNNER_TEMP/lde-backend.log" 2>&1 &`, then wait with `WAIT_CONTAINER=lde-backend`; on failure `docker logs --tail 200 lde-backend`. Update the input descriptions.
+- [x] **Step 2: Records.** README: `backend-image` (default, the `acc` form, digest required), the container `lde-backend` and the cleanup snippet, no Node needed, the cost. `SECURITY-PIPELINE.md`: the backend image pinned by version and digest, equal to the compose pin, signed with provenance; no build in consumers. Step 8 of `/bump-release`: move the action's default together with `LDE_BACKEND_IMAGE`.
 - [ ] **Step 3: Checks.** Support checks; zizmor offline on `.github/`; `npm run check-supply-chain`; `npm run lint`; e2e typecheck and format; Prettier on changed files. Tick, stage.
 - [ ] **Step 4: Ask** to commit, push, open the pull request. Both `E2E` and `Stack action (backend)` green. Then, each with the owner's yes: the failure demo (a backend setting that refuses start-up, showing the fast failure and the log) with its revert, and the final review.
 
