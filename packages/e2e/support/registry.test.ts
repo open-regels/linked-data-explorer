@@ -2,7 +2,7 @@
 // hosted runners' anonymous pulls at times ("toomanyrequests: too many failed
 // login attempts"), which blocked the image builds and every run of the stack
 // action, here and in its consumers. Images CI starts by name come from
-// mirror.gcr.io (same digests) or another registry; BuildKit takes its own
+// ghcr.io/open-regels (copied with the same digests) or another registry; BuildKit takes its own
 // image from the mirror and sends the Dockerfiles' Docker Hub pulls there.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

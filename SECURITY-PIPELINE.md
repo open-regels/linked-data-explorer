@@ -61,16 +61,21 @@ through the action's input (see §4).
 three containers for `e2e.yml` and for other repositories' CI, each pinned by
 digest with its version in the tag:
 
-| Image                                      | Pinned at                                                                 | Where                  |
-| ------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |
-| `mirror.gcr.io/operaton/operaton:2.1.5`    | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
-| `quay.io/keycloak/keycloak:23.0`           | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
-| `mirror.gcr.io/library/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
+| Image                                    | Pinned at                                                                 | Where                  |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
+| `ghcr.io/open-regels/operaton:2.1.5`     | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
+| `quay.io/keycloak/keycloak:23.0`         | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
+| `ghcr.io/open-regels/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
 
-Operaton and Postgres are Docker Hub's images, pulled through Google's mirror
-`mirror.gcr.io` with the same digest (#459): Docker Hub refuses the hosted
+Operaton and Postgres are Docker Hub's images, copied byte for byte to
+`ghcr.io/open-regels` with the same digest (#459): Docker Hub refuses the hosted
 runners' anonymous pulls at times (`toomanyrequests`), which stopped every run
-of the action, here and in its consumers. A support test
+of the action, here and in its consumers. Google's mirror `mirror.gcr.io` was
+tried first, but it fetches an image it does not hold (Operaton) from Docker
+Hub too, under a quota of its own, and refused as well. `scripts/copy-ci-images.sh`
+makes the copies with `crane` (pinned by digest) and checks each digest; the
+owner runs it with a token that can write packages, again whenever these pins
+move. Both packages are public. A support test
 (`packages/e2e/support/registry.test.ts`) fails when an image the action or the
 smoke test starts names Docker Hub again. A mirror rather than a Docker Hub
 login: a login needs a token secret in every repository that pulls, the action
@@ -91,11 +96,11 @@ other action, so it adds nothing there.
 `main`, with a BuildKit SBOM and a signed build-provenance attestation
 (`actions/attest-build-provenance`). Two more pins come with it:
 
-| Image                                      | Pinned at                                                                 | Where                                                                      | Maintained by                   |
-| ------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
-| `node:24.23.0-slim`                        | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `packages/backend/Dockerfile`, `packages/frontend/Dockerfile`, both stages | Renovate (`dockerfile` manager) |
-| `mirror.gcr.io/library/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `scripts/smoke-backend.sh`, the backend smoke test                         | by hand, with `lde-stack`'s     |
-| `mirror.gcr.io/moby/buildkit:v0.35.2`      | `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` | `images.yml`, both `setup-buildx-action` steps (`driver-opts`)             | by hand                         |
+| Image                                    | Pinned at                                                                 | Where                                                                      | Maintained by                   |
+| ---------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| `node:24.23.0-slim`                      | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `packages/backend/Dockerfile`, `packages/frontend/Dockerfile`, both stages | Renovate (`dockerfile` manager) |
+| `ghcr.io/open-regels/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `scripts/smoke-backend.sh`, the backend smoke test                         | by hand, with `lde-stack`'s     |
+| `mirror.gcr.io/moby/buildkit:v0.35.2`    | `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` | `images.yml`, both `setup-buildx-action` steps (`driver-opts`)             | by hand                         |
 
 BuildKit's own image is pinned by digest instead of the floating
 `buildx-stable-1` tag, and taken from the mirror. Its configuration
