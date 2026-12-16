@@ -1,7 +1,8 @@
-// Tests for check-lockfile-complete.mjs (#436). Self-contained, like the other
+// Tests for check-lockfile-complete.mjs (open-regels/linked-data-explorer#436). Self-contained, like the other
 // scripts/*.test.mjs: no test runner, prints a PASS count, exits 1 on a failure.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,7 +56,7 @@ expect(
   [/OK/],
 );
 
-// The #427 shape: node-gyp needs tar, the lockfile has no tar entry.
+// The open-regels/linked-data-explorer#427 shape: node-gyp needs tar, the lockfile has no tar entry.
 expect(
   "a missing nested dependency fails and is named",
   run(
@@ -315,6 +316,58 @@ for (const [label, packages] of [
     `packages that is ${label} exits 2`,
     run({ lockfileVersion: 3, packages }),
     2,
+  );
+}
+
+// ── the shared files are guarded by a fingerprint ──────────────────────────
+// The Linked Data Explorer, ttl-editor and ronl-business-api each hold a byte
+// copy of check-lockfile-complete.mjs and of this test, and each copy is checked
+// against the same check-lockfile-complete.fingerprint.json. A change to either
+// file needs all three repositories and all three fingerprints. The sha256 is
+// of the LF-normalised bytes, so a CRLF checkout on Windows still matches. The
+// hashes live in the JSON, so this test can hash itself.
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const normalise = (text) => text.replace(/\r\n/g, "\n");
+const fingerprint = JSON.parse(
+  readFileSync(
+    new URL("./check-lockfile-complete.fingerprint.json", import.meta.url),
+    "utf8",
+  ),
+);
+function fingerprintProblem(name, text) {
+  return sha256(normalise(text)) === fingerprint.files[name]
+    ? null
+    : `${name} differs from check-lockfile-complete.fingerprint.json: change it in all three repositories and update all three fingerprints`;
+}
+function check(label, actual, expected) {
+  if (actual === expected) passed += 1;
+  else failures.push(`${label}\n    got: ${actual}\n    expected: ${expected}`);
+}
+for (const [name, url] of [
+  [
+    "check-lockfile-complete.mjs",
+    new URL("./check-lockfile-complete.mjs", import.meta.url),
+  ],
+  [
+    "check-lockfile-complete.test.mjs",
+    new URL("./check-lockfile-complete.test.mjs", import.meta.url),
+  ],
+]) {
+  const copy = readFileSync(url, "utf8");
+  check(
+    `${name} matches its fingerprint`,
+    fingerprintProblem(name, copy),
+    null,
+  );
+  check(
+    `a CRLF checkout of ${name} still matches`,
+    fingerprintProblem(name, normalise(copy).replace(/\n/g, "\r\n")),
+    null,
+  );
+  check(
+    `a tampered ${name} is refused, naming the file`,
+    fingerprintProblem(name, `${copy}\n// x`)?.startsWith(`${name} differs`),
+    true,
   );
 }
 

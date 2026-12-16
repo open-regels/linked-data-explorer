@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Checks that package-lock.json is complete: every dependency an entry declares
-// has an entry of its own where Node would find it (#436).
+// has an entry of its own where Node would find it (open-regels/linked-data-explorer#436).
 //
 // Why: `npm install --package-lock-only` (what Renovate runs) can drop a nested
 // entry and report "up to date" without adding it back, and neither
 // `npm ls --package-lock-only` nor `npm ci` complains. Renovate's tar override
-// pull request (#427) deleted node_modules/tar that way. This reads the
+// pull request (open-regels/linked-data-explorer#427) deleted node_modules/tar that way. This reads the
 // lockfile only; it never installs anything.
 //
 // Presence only, not versions: an override makes a range mismatch legitimate
@@ -125,7 +125,7 @@ function main(argv) {
       );
   }
   console.error(
-    "Run `npm update <name> --package-lock-only` or regenerate the lockfile; see #436.",
+    "Run `npm update <name> --package-lock-only` or regenerate the lockfile; see open-regels/linked-data-explorer#436.",
   );
   return 1;
 }
