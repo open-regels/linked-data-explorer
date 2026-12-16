@@ -429,6 +429,29 @@ gh pr create --base acc --title "chore: bump release to v<version>" --body "..."
   it harder to see which branches are genuinely in flight -- which is the
   question step 0 has to answer at the next release.
 
+### 8. After the promotion: pin the compose stack
+
+`deploy/compose/.env.example` pins the three images an organisation runs
+(`LDE_BACKEND_IMAGE`, `LDE_FRONTEND_IMAGE`, `TTL_EDITOR_IMAGE`) by tag and
+digest. A `<version>` tag and its digest exist only once the promotion's
+publish run (`images.yml` on `main`) has finished, so this step comes after the
+promotion, not with the release pull request:
+
+```bash
+docker buildx imagetools inspect ghcr.io/open-regels/lde-backend:<version>
+docker buildx imagetools inspect ghcr.io/open-regels/lde-frontend:<version>
+```
+
+Set each line to `<image>:<version>@sha256:<digest>`. `TTL_EDITOR_IMAGE` comes
+from `ttl-editor`'s own promotion: wait for its publish run, read
+`ghcr.io/open-regels/ttl-editor:<ttl version>` the same way, or leave that line
+as it is when the TTL editor was not released. `acc` changes only through a
+pull request, so this is its own small one to `acc`
+(`chore(compose): pin the images of v<version>`), with a body. The pins land
+after the promotion, so `.env.example` in a release tag still pins the previous
+release; the organisation guide's "Upgrading" has operators read the digests
+with `imagetools inspect` instead.
+
 ### Why steps 0 and 7 changed
 
 Through v2026.08.3 step 7 fast-forwarded `acc` locally and asked separately

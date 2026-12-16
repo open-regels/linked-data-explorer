@@ -15,6 +15,9 @@ jest.mock('../services/shacl-validation.service', () => ({
   __esModule: true,
   shaclValidationService: { getLayerStatus: jest.fn() },
 }));
+jest.mock('../services/triplydb.service', () => ({
+  readTarget: jest.fn(),
+}));
 jest.mock('../utils/buildInfo', () => ({
   getBuildInfo: jest.fn(),
 }));
@@ -24,6 +27,7 @@ jest.mock('../services/e2eFixtures.sync', () => ({
 
 import { sparqlService } from '../services/sparql.service';
 import { shaclValidationService } from '../services/shacl-validation.service';
+import { readTarget } from '../services/triplydb.service';
 import { getBuildInfo } from '../utils/buildInfo';
 import { getFixtureSyncStatus } from '../services/e2eFixtures.sync';
 import { logger } from '../utils/logger';
@@ -36,6 +40,7 @@ const mockHealthCheck = sparqlService.healthCheck as jest.Mock;
 const mockAxiosGet = axios.get as jest.Mock;
 const mockWarn = logger.warn as jest.Mock;
 const mockGetLayerStatus = shaclValidationService.getLayerStatus as jest.Mock;
+const mockReadTarget = readTarget as jest.Mock;
 const mockGetBuildInfo = getBuildInfo as jest.Mock;
 const mockGetFixtureSyncStatus = getFixtureSyncStatus as jest.Mock;
 
@@ -72,6 +77,8 @@ beforeEach(() => {
   mockWarn.mockReset();
   mockGetLayerStatus.mockReset();
   mockGetLayerStatus.mockResolvedValue(COMPLETE_SHAPES);
+  mockReadTarget.mockReset();
+  mockReadTarget.mockReturnValue(null);
   mockGetBuildInfo.mockReset();
   mockGetBuildInfo.mockReturnValue(TRACKED_BUILD);
   mockGetFixtureSyncStatus.mockReset();
@@ -111,25 +118,28 @@ describe('GET /v1/health', () => {
     );
   });
 
-  test('returns 503 degraded when TriplyDB reports down', async () => {
+  test('returns 200 degraded when TriplyDB reports down', async () => {
     mockHealthCheck.mockResolvedValue({ status: 'down', error: 'connection refused' });
     mockAxiosGet.mockResolvedValue({ status: 200 });
 
     const res = await request(makeApp()).get('/v1/health');
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     expect(res.body.status).toBe('degraded');
     expect(res.body.services.triplydb.status).toBe('down');
+    expect(res.body.services.triplydb.endpoints.default.status).toBe('down');
+    expect(res.body.services.operaton.status).toBe('up');
     expectToMatchOperation(res, 'get', '/health');
   });
 
-  test('returns 503 degraded when the TriplyDB check itself throws', async () => {
+  test('returns 200 degraded when the TriplyDB check itself throws', async () => {
     mockHealthCheck.mockRejectedValue(new Error('network error'));
     mockAxiosGet.mockResolvedValue({ status: 200 });
 
     const res = await request(makeApp()).get('/v1/health');
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('degraded');
     expect(res.body.services.triplydb.status).toBe('down');
   });
 
@@ -140,7 +150,10 @@ describe('GET /v1/health', () => {
     const res = await request(makeApp()).get('/v1/health');
 
     expect(res.status).toBe(503);
+    expect(res.body.status).toBe('degraded');
     expect(res.body.services.operaton.status).toBe('down');
+    expect(res.body.services.triplydb.status).toBe('up');
+    expectToMatchOperation(res, 'get', '/health');
   });
 
   test('degrades when both dependencies are down', async () => {
@@ -153,6 +166,195 @@ describe('GET /v1/health', () => {
     expect(res.body.status).toBe('degraded');
     expect(res.body.services.triplydb.status).toBe('down');
     expect(res.body.services.operaton.status).toBe('down');
+    expectToMatchOperation(res, 'get', '/health');
+  });
+});
+
+const BASE = 'https://triplydb.example.org';
+const TARGET = {
+  baseUrl: BASE,
+  account: 'acme',
+  endpoints: {
+    dmnDiscovery: `${BASE}/datasets/acme/DMN-discovery/services/DMN-discovery/sparql`,
+    ronl: `${BASE}/datasets/acme/RONL/services/RONL/sparql`,
+    facts: `${BASE}/datasets/acme/facts/services/facts/sparql`,
+  },
+};
+
+describe('TriplyDB endpoints', () => {
+  beforeEach(() => {
+    mockAxiosGet.mockResolvedValue({ status: 200 });
+  });
+
+  test('without a read target only the default endpoint is probed', async () => {
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 7 });
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(mockHealthCheck).toHaveBeenCalledTimes(1);
+    expect(mockHealthCheck).toHaveBeenCalledWith(undefined, expect.any(Number));
+    expect(Object.keys(res.body.services.triplydb.endpoints)).toEqual(['default']);
+    expect(res.body.services.triplydb.endpoints.default).toEqual({
+      status: 'up',
+      latency: 7,
+      url: config.triplydb.endpoint,
+    });
+    expect(res.body.services.triplydb.latency).toBe(7);
+    expectToMatchOperation(res, 'get', '/health');
+  });
+
+  test('with a read target the three datasets are probed, the default one once', async () => {
+    const original = config.triplydb.endpoint;
+    config.triplydb.endpoint = TARGET.endpoints.dmnDiscovery;
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 3 });
+    try {
+      const res = await request(makeApp()).get('/v1/health');
+
+      expect(mockHealthCheck).toHaveBeenCalledTimes(3);
+      expect(mockHealthCheck).toHaveBeenCalledWith(TARGET.endpoints.ronl, expect.any(Number));
+      expect(mockHealthCheck).toHaveBeenCalledWith(TARGET.endpoints.facts, expect.any(Number));
+      expect(res.status).toBe(200);
+      expect(res.body.services.triplydb.status).toBe('up');
+      expect(res.body.services.triplydb.endpoints).toEqual({
+        dmnDiscovery: {
+          status: 'up',
+          latency: 3,
+          url: TARGET.endpoints.dmnDiscovery,
+          dataset: 'DMN-discovery',
+        },
+        ronl: { status: 'up', latency: 3, url: TARGET.endpoints.ronl, dataset: 'RONL' },
+        facts: { status: 'up', latency: 3, url: TARGET.endpoints.facts, dataset: 'facts' },
+      });
+      expectToMatchOperation(res, 'get', '/health');
+    } finally {
+      config.triplydb.endpoint = original;
+    }
+  });
+
+  test('the same endpoint written differently is probed once', async () => {
+    const original = config.triplydb.endpoint;
+    config.triplydb.endpoint = `${TARGET.endpoints.dmnDiscovery.replace('triplydb.example.org', 'TriplyDB.Example.org')}/`;
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 1 });
+    try {
+      const res = await request(makeApp()).get('/v1/health');
+
+      expect(mockHealthCheck).toHaveBeenCalledTimes(3);
+      expect(Object.keys(res.body.services.triplydb.endpoints)).not.toContain('default');
+    } finally {
+      config.triplydb.endpoint = original;
+    }
+  });
+
+  test('TriplyDB and Operaton are checked at the same time', async () => {
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 1 });
+    let triplyStartedBeforeOperatonSettled = false;
+    let operatonSettled = false;
+    mockHealthCheck.mockImplementation(async () => {
+      triplyStartedBeforeOperatonSettled = !operatonSettled;
+      return { status: 'up', latency: 1 };
+    });
+    mockAxiosGet.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      operatonSettled = true;
+      return { status: 200 };
+    });
+
+    await request(makeApp()).get('/v1/health');
+
+    expect(triplyStartedBeforeOperatonSettled).toBe(true);
+  });
+
+  test('a default endpoint that differs from the target is probed as well', async () => {
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 1 });
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(mockHealthCheck).toHaveBeenCalledTimes(4);
+    expect(Object.keys(res.body.services.triplydb.endpoints).sort()).toEqual([
+      'default',
+      'dmnDiscovery',
+      'facts',
+      'ronl',
+    ]);
+  });
+
+  test('one endpoint down marks TriplyDB and the service degraded, and names it', async () => {
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockImplementation(async (endpoint?: string) =>
+      endpoint === TARGET.endpoints.facts
+        ? { status: 'down', error: 'HTTP 404' }
+        : { status: 'up', latency: 2 }
+    );
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('degraded');
+    expect(res.body.services.triplydb.status).toBe('down');
+    const { endpoints } = res.body.services.triplydb;
+    expect(endpoints.facts).toMatchObject({ status: 'down', latency: 0, dataset: 'facts' });
+    expect(endpoints.ronl.status).toBe('up');
+    expect(endpoints.default.status).toBe('up');
+    expectToMatchOperation(res, 'get', '/health');
+  });
+
+  test('every endpoint down is still 200 degraded, with the detail', async () => {
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockResolvedValue({ status: 'down', error: 'refused' });
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('degraded');
+    const endpoints = Object.values(res.body.services.triplydb.endpoints) as Array<{
+      status: string;
+    }>;
+    expect(endpoints).toHaveLength(4);
+    expect(endpoints.every((e) => e.status === 'down')).toBe(true);
+    expectToMatchOperation(res, 'get', '/health');
+  });
+
+  test('a probe that throws is reported down without hiding the others', async () => {
+    mockReadTarget.mockReturnValue(TARGET);
+    mockHealthCheck.mockImplementation(async (endpoint?: string) => {
+      if (endpoint === TARGET.endpoints.ronl) throw new Error('boom');
+      return { status: 'up', latency: 2 };
+    });
+
+    const res = await request(makeApp()).get('/v1/health');
+
+    expect(res.body.services.triplydb.endpoints.ronl.status).toBe('down');
+    expect(res.body.services.triplydb.endpoints.facts.status).toBe('up');
+    expect(res.body.services.triplydb.status).toBe('down');
+  });
+
+  test('a probe that never answers is cut off and reported down', async () => {
+    const original = config.triplydb.timeout;
+    config.triplydb.timeout = 50;
+    mockHealthCheck.mockReturnValue(new Promise(() => undefined));
+    try {
+      const res = await request(makeApp()).get('/v1/health');
+
+      expect(res.body.services.triplydb.endpoints.default.status).toBe('down');
+      expect(res.body.status).toBe('degraded');
+    } finally {
+      config.triplydb.timeout = original;
+    }
+  });
+
+  test('credentials in an endpoint URL are not echoed', async () => {
+    const original = config.triplydb.endpoint;
+    config.triplydb.endpoint = 'https://user:secret@triplydb.example.org/sparql';
+    mockHealthCheck.mockResolvedValue({ status: 'up', latency: 1 });
+    try {
+      const res = await request(makeApp()).get('/v1/health');
+      expect(JSON.stringify(res.body)).not.toContain('secret');
+    } finally {
+      config.triplydb.endpoint = original;
+    }
   });
 });
 
@@ -210,9 +412,10 @@ describe('non-Error failures', () => {
 
     const res = await request(makeApp()).get('/v1/health');
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     expect(res.body.services.triplydb.status).toBe('down');
     expect(mockWarn).toHaveBeenCalledWith('TriplyDB health check failed', {
+      endpoint: 'default',
       error: 'Unknown error',
     });
   });

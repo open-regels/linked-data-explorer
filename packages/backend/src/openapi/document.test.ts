@@ -38,10 +38,7 @@ describe('the built OpenAPI document', () => {
   test('lists only HTTPS servers that carry the major version', () => {
     const { servers } = readOpenApiDocument() as unknown as { servers: { url: string }[] };
 
-    expect(servers.map((server) => server.url)).toEqual([
-      'https://backend.linkeddata.open-regels.nl/v1',
-      'https://acc.backend.linkeddata.open-regels.nl/v1',
-    ]);
+    expect(servers.map((server) => server.url)).toEqual(['https://backend.example.invalid/v1']);
   });
 
   test('is read from the package root, where the deploy artifact places it', () => {
@@ -98,10 +95,7 @@ describe('the built v2 OpenAPI document', () => {
       servers: { url: string }[];
     };
 
-    expect(servers.map((server) => server.url)).toEqual([
-      'https://backend.linkeddata.open-regels.nl/v2',
-      'https://acc.backend.linkeddata.open-regels.nl/v2',
-    ]);
+    expect(servers.map((server) => server.url)).toEqual(['https://backend.example.invalid/v2']);
   });
 
   test('is read from the package root, beside the v1 document', () => {

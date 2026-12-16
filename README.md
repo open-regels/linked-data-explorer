@@ -71,6 +71,132 @@ The **CPSV Editor** produces the data — government service definitions and DMN
 
 The frontend reads its backend, Keycloak and CPSV Editor URLs at runtime from `config.js`, which Vite writes from the `.env.<mode>` files: `VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL` and `VITE_CPSV_EDITOR_URL`, plus the optional `VITE_KEYCLOAK_REALM` and `VITE_KEYCLOAK_CLIENT_ID`. There are no localhost fallbacks: a missing setting stops the build or shows a notice in the page. A container sets the same names without the `VITE_` prefix. `VITE_API_BASE_URL` was renamed to `VITE_BACKEND_URL`; Vite refuses to start while the old name is still set.
 
+### Container images
+
+Besides the Azure deployments, every push to `acc` and `main` publishes two
+container images (`linux/amd64`), built by `.github/workflows/images.yml`:
+
+- `ghcr.io/open-regels/lde-backend`: the backend API;
+- `ghcr.io/open-regels/lde-frontend`: the explorer, served by a small Node server.
+
+They are for organisations that run the Linked Data Explorer themselves. They are
+not what our own tiers deploy: those stay on Azure. Both run as a non-root user
+and listen on port 8080. Neither contains a secret, and none of our tier
+hostnames is configured in either image; every setting arrives through the
+environment at start-up.
+
+To run them, with the TTL editor, start from the compose stack in
+[`deploy/compose/`](deploy/compose/) and the
+[organisation guide](docs/organisation-guide.md).
+
+Tags, the same for both images:
+
+- `sha-<full commit sha>` for each published commit (with quick successive pushes
+  an intermediate commit may be skipped; the tier tag always ends on the branch
+  head);
+- `acc` on a push to `acc`, `stable` on a push to `main`;
+- `<version>` (the root `package.json` version, such as `2026.12.5`) on a push to
+  `main`, only when that tag does not exist yet. A version tag never moves.
+
+The label `org.opencontainers.image.version` reads `<version>` on `main` and
+`<version>-acc.<7-character sha>` on `acc`. The images also carry the
+`org.opencontainers.image.revision` (the commit), `source` and `licenses`
+(`EUPL-1.2`) labels.
+
+#### `lde-frontend`
+
+At start-up the container writes `config.js` from these variables (the settings in
+`packages/frontend/runtime-config.json`, without the `VITE_` prefix). It refuses to
+start while a required setting is missing or is not a valid URL, and names the
+setting.
+
+| Variable             | Default                | Meaning                                  |
+| -------------------- | ---------------------- | ---------------------------------------- |
+| `BACKEND_URL`        | required               | Base URL of the LDE backend              |
+| `KEYCLOAK_URL`       | required               | Base URL of the Keycloak server          |
+| `CPSV_EDITOR_URL`    | required               | Base URL of the CPSV Editor (TTL editor) |
+| `KEYCLOAK_REALM`     | `ronl`                 | Keycloak realm                           |
+| `KEYCLOAK_CLIENT_ID` | `linked-data-explorer` | Keycloak client of the explorer          |
+
+It sends the same report-only Content-Security-Policy as the Azure frontends,
+built from `BACKEND_URL` and `KEYCLOAK_URL`. Violation reports go to the backend,
+at `<BACKEND_URL origin>/v1/csp-reports`; that is not a setting.
+
+```
+docker run --rm -p 8080:8080 \
+  -e BACKEND_URL=https://lde-backend.example.org \
+  -e KEYCLOAK_URL=https://keycloak.example.org \
+  -e CPSV_EDITOR_URL=https://ttl-editor.example.org \
+  ghcr.io/open-regels/lde-frontend:stable
+```
+
+#### `lde-backend`
+
+The image sets `NODE_ENV=production`, `PORT=8080` and `HOST=0.0.0.0`. With
+`NODE_ENV=production` the backend treats itself as a production tier unless
+`DEPLOYMENT_ENV` names another:
+
+- **Production (the default) and `DEPLOYMENT_ENV=acc`:** it refuses to start
+  without the Operaton credentials and `KEYCLOAK_URL`.
+- **Production only:** the `lde-e2e` test client is not trusted; on `acc` it is.
+- **`DEPLOYMENT_ENV=dev`:** drops both requirements. For local use only.
+
+The settings, as in `packages/backend/.env.example`:
+
+| Variable                                  | Default                             | Meaning                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                            | unset: asset storage off            | PostgreSQL for BPMN, forms and documents. Migrations run at start-up; a failed migration stops the container, and says why                                                                                                                                                                                                                                   |
+| `TRIPLYDB_ENDPOINT` or `TRIPLYDB_ACCOUNT` | one is required                     | The explorer's default SPARQL endpoint, or the TriplyDB account it is derived from                                                                                                                                                                                                                                                                           |
+| `TRIPLYDB_BASE_URL`                       | `https://api.open-regels.triply.cc` | The TriplyDB this backend reads from and publishes to                                                                                                                                                                                                                                                                                                        |
+| `TRIPLYDB_ALLOWED_HOSTS`                  | `api.open-regels.triply.cc`         | Hosts a TriplyDB call carrying a caller's token may reach; set it with your own `TRIPLYDB_BASE_URL`                                                                                                                                                                                                                                                          |
+| `TRIPLYDB_API_TOKEN`                      | unset: publishing answers 503       | Token for publishing to TriplyDB; publishing also needs `TRIPLYDB_ACCOUNT`                                                                                                                                                                                                                                                                                   |
+| `OPERATON_BASE_URL`                       | required                            | The Operaton engine's REST API, such as `https://operaton.example.org/engine-rest`                                                                                                                                                                                                                                                                           |
+| `OPERATON_USERNAME`, `OPERATON_PASSWORD`  | required                            | The engine's service account                                                                                                                                                                                                                                                                                                                                 |
+| `KEYCLOAK_URL`                            | required                            | Keycloak that signs the tokens for the state-changing routes                                                                                                                                                                                                                                                                                                 |
+| `KEYCLOAK_REALM`                          | `ronl`                              | Keycloak realm                                                                                                                                                                                                                                                                                                                                               |
+| `AUTH_CLIENTS`                            | `linked-data-explorer,ttl-editor`   | Clients whose tokens are accepted (production default)                                                                                                                                                                                                                                                                                                       |
+| `CORS_ORIGIN`                             | `http://localhost:3000`             | Comma-separated origins allowed to call the API: set it to your frontend's origin                                                                                                                                                                                                                                                                            |
+| `PUBLIC_URL`                              | unset: the request's own origin     | Where the backend is reached from outside, for the `servers` of the OpenAPI documents. An origin: `http` or `https`, no path, query or fragment; the backend refuses to start otherwise. Required behind a reverse proxy that does not pass the original `Host` and `X-Forwarded-Proto` (such as nginx with its default `proxy_set_header Host $proxy_host`) |
+| `DEPLOYMENT_ENV`                          | from `NODE_ENV`: `PROD`             | The tier label on the root page and `/v1/health`                                                                                                                                                                                                                                                                                                             |
+| `DSO_API_KEY`, `DSO_API_KEY_PROD`         | unset                               | Keys for the DSO APIs                                                                                                                                                                                                                                                                                                                                        |
+
+`TEST_DEPLOY_ENABLED` stays unset in production. `/v1/health/ready` answers 200 once
+the backend serves; `/v1/health` also reports the upstream services, the built commit
+and the version of the backend package (`packages/backend/package.json`). The
+image tags and labels follow the root release version instead, so after a
+frontend-only release the two differ.
+
+```
+docker run --rm -p 8081:8080 \
+  -e DATABASE_URL=postgresql://lde:secret@db.example.org:5432/lde \
+  -e TRIPLYDB_ACCOUNT=example \
+  -e OPERATON_BASE_URL=https://operaton.example.org/engine-rest \
+  -e OPERATON_USERNAME=lde -e OPERATON_PASSWORD=secret \
+  -e KEYCLOAK_URL=https://keycloak.example.org \
+  -e CORS_ORIGIN=https://lde.example.org \
+  -e PUBLIC_URL=https://lde-backend.example.org \
+  ghcr.io/open-regels/lde-backend:stable
+```
+
+#### Verifying and publishing
+
+Each pushed image carries an SBOM and a signed build-provenance attestation.
+Verify an image by its digest:
+
+```
+gh attestation verify oci://ghcr.io/open-regels/lde-backend@sha256:<digest> --owner open-regels
+gh attestation verify oci://ghcr.io/open-regels/lde-frontend@sha256:<digest> --owner open-regels
+```
+
+A package first pushed by the workflow is private. After the first push to `acc`,
+an organisation admin sets `lde-backend` and `lde-frontend` to public in the
+`open-regels` package settings, and links each to this repository if GitHub has
+not. Until then the images cannot be pulled without credentials.
+
+If a publish on `main` fails after the `<version>` tag was pushed (for example at
+the attestation step), a re-run will not move or re-attest that tag: publish a new
+version instead.
+
 ---
 
 ## Technology stack

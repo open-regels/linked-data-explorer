@@ -2,6 +2,87 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.6",
+      "status": "Released",
+      "date": "16 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "e9fcec5",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "A compose stack and a guide for running LDE and the editor yourself",
+          "details": [
+            "An organisation can run the Linked Data Explorer and the TTL editor from the published container images with one compose file, deploy/compose/compose.yaml. docs/organisation-guide.md explains what runs where, which services can be ours and which their own, the settings, sign-in, HTTPS on a server, upgrading, and what to check before production. Caddy is the single entry point and serves two origins: LDE together with the backend's /v1, /v2 and /api on one host, the editor on another. Locally the stack runs on *.localhost; compose.https.yaml publishes ports 80 and 443 for automatic HTTPS on a server. The own profile adds a local Keycloak with the ronl realm, Operaton and Postgres.",
+            "Security defaults follow our own production proxy: Keycloak's admin console and master realm, Operaton's web apps and every Operaton request carrying credentials answer 403 to clients outside ADMIN_ALLOW (private networks by default), and any Keycloak path containing a semicolon is refused, because Keycloak drops such path parameters and they would otherwise slip past that gate. Reading the rules and evaluating a decision in Operaton stay public through a read-only account; everything else needs the caller's own credentials. A preflight step refuses to start with an empty or placeholder secret.",
+            "The example settings pin the three images by digest; after each promotion the pins move to the new release in their own pull request."
+          ]
+        },
+        {
+          "sha": "24f2199",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Health checks every TriplyDB endpoint, and a TriplyDB outage no longer stops a deploy",
+          "details": [
+            "/v1/health now probes the default TriplyDB endpoint and the read target's DMN discovery, RONL and facts endpoints, in parallel with the Operaton check and bounded at five seconds each, so a hung TriplyDB no longer holds the health check for up to 30 seconds. services.triplydb keeps its shape; services.triplydb.endpoints adds each endpoint's status, latency and URL.",
+            "TriplyDB down now gives status degraded with HTTP 200 instead of 503: it disables a feature, not the API, the same reasoning health already applied to incomplete SHACL shapes. Operaton down keeps degraded with 503. So a TriplyDB outage no longer fails the acceptance or production deploy, while an Operaton outage still does; monitors that alerted on a 503 for TriplyDB should read services.triplydb instead.",
+            "Both deploys gain a step that raises a warning, with a line in the job summary, for each TriplyDB endpoint that is down. It can never fail the deploy."
+          ]
+        },
+        {
+          "sha": "d4d382a",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Container images: PUBLIC_URL behind a proxy, and one update for the shared base image",
+          "details": [
+            "The README now says that behind a reverse proxy that does not pass the original Host and X-Forwarded-Proto, the OpenAPI documents would list an internal or http address, so PUBLIC_URL must be set; and that PUBLIC_URL is an http or https origin without path, query or fragment, or the backend refuses to start.",
+            "Renovate moves the node base image of both Dockerfiles and .nvmrc together, in one pull request."
+          ]
+        },
+        {
+          "sha": "e596dda",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "Publish the LDE backend and frontend images to GHCR",
+          "details": [
+            "A new workflow builds ghcr.io/open-regels/lde-backend and lde-frontend on every pull request and push to acc or main, runs their tests and smoke tests, and on acc and main publishes them as sha-<commit> plus acc or stable; on main also as the release version, never moving an existing version tag. Each published image carries an SBOM and a build provenance attestation and can be pulled without credentials.",
+            "The README's new \"Container images\" section lists every setting per image, example runs, the tags, how to verify the provenance, and what to do when a publish on main fails after the version tag was pushed."
+          ]
+        },
+        {
+          "sha": "a0ed9b8",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Build the LDE frontend as a container image",
+          "details": [
+            "One image serves every organisation: it is built with placeholder URLs, and at start-up writes config.js from BACKEND_URL, KEYCLOAK_URL, KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID and CPSV_EDITOR_URL; a missing or malformed setting stops the container, naming the setting. It runs as a non-root user on port 8080.",
+            "The Content Security Policy now has one source, shared by the Vite build and the image's static server, which sends it as response headers with the backend and Keycloak origins from the runtime settings. What Azure serves does not change."
+          ]
+        },
+        {
+          "sha": "b24abd1",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Build the LDE backend as a container image",
+          "details": [
+            "The backend image carries what the Azure deploy package carries: the compiled backend, SHACL shapes, config, both OpenAPI documents and the build info. It runs as a non-root user on port 8080, with a health check on /v1/health/ready. The build fails on any of our tier hostnames in what it ships, and compiles the libxml binding for the base image's glibc.",
+            "A smoke test starts the image with a Postgres beside it and checks readiness, the build and version, DMN validation and the OpenAPI servers."
+          ]
+        },
+        {
+          "sha": "935c805",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Each backend's OpenAPI document lists its own server",
+          "details": [
+            "/v1/openapi.json and /v2/openapi.json used to list the production and acceptance backends by hostname. The backend now fills in its own base URL when serving them: from the new optional PUBLIC_URL setting, or else from the request (X-Forwarded-Proto and Host). A malformed Host is never echoed, and a PUBLIC_URL that is not a plain http or https origin stops the backend at start-up.",
+            "For our tiers nothing needs configuring; each tier's document now lists only its own server, where it used to list both."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.5",
       "status": "Released",
       "date": "16 dec 2026",

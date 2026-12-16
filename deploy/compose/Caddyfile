@@ -1,0 +1,130 @@
+# Caddy in front of the stack. Every site address is a URL from .env, so the
+# scheme, host and port are set in one place: an http:// URL is served over
+# plain HTTP on that port; an https:// URL makes Caddy obtain and renew a
+# certificate for its host (the host must resolve to this machine and be
+# reachable on ports 80 and 443). Caddy passes the original Host and sets
+# X-Forwarded-For and X-Forwarded-Proto on every proxied request.
+
+# Two header snippets copied unchanged from ronl-business-api's production
+# Caddyfile (deployment/vm/caddy/Caddyfile). Strict-Transport-Security takes
+# effect on the https:// path only: browsers ignore it on plain HTTP.
+
+# Keycloak security headers (less restrictive for OAuth/OIDC)
+(keycloak_security_headers) {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "SAMEORIGIN"
+	# Except Keycloak's third-party-cookie check: keycloak-js loads these two
+	# pages in a hidden frame from the app's origin before every silent
+	# check-sso, and Keycloak serves them frameable on purpose (they have no
+	# UI). With SAMEORIGIN they were blocked, so the Linked Data Explorer and
+	# ttl-editor could not pick up a session after the sign-in popup or on
+	# reload (linked-data-explorer #163). A deletion is deferred by Caddy until
+	# the response is written, so it wins over the line above.
+	@kc_3p_cookies path /realms/*/protocol/openid-connect/3p-cookies/*
+	header @kc_3p_cookies -X-Frame-Options
+	header X-XSS-Protection "1; mode=block"
+	header Referrer-Policy "strict-origin-when-cross-origin"
+	header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+}
+
+# Enhanced security headers with strict CSP (for Operaton - NON-API)
+(enhanced_security_headers) {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "DENY"
+	header X-XSS-Protection "1; mode=block"
+	header Referrer-Policy "same-origin"
+	#    header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+	header Cross-Origin-Embedder-Policy "require-corp"
+	header Cross-Origin-Opener-Policy "same-origin"
+	header Cross-Origin-Resource-Policy "same-origin"
+}
+
+# The Linked Data Explorer and its backend share one origin: the backend's
+# routes (/v1, /v2 and the deprecated /api aliases, which the explorer still
+# calls) go to the backend, everything else to the explorer. The CSP report
+# endpoint, /v1/csp-reports, is one of the backend's routes.
+{$LDE_URL} {
+	@backend path /v1/* /v2/* /api/*
+	handle @backend {
+		reverse_proxy lde-backend:8080
+	}
+	handle {
+		reverse_proxy lde-frontend:8080
+	}
+}
+
+# The TTL editor, on an origin of its own.
+{$EDITOR_URL} {
+	reverse_proxy ttl-editor:8080
+}
+
+# The own profile's Keycloak and Operaton. Without the profile these upstreams
+# do not exist and the two sites answer 502; the browser and the backend then
+# use the KEYCLOAK_URL and OPERATON_URL set in .env instead. The browser and the
+# backend reach Keycloak at the same URL, so the token issuer matches: compose
+# gives Caddy the Keycloak host as a network alias.
+#
+# ADMIN_ALLOW: space-separated CIDRs, or private_ranges (the default). Set but
+# empty, it admits no one. Caddy sees the client's real address only where
+# Docker keeps it; see docs/organisation-guide.md, "Before production".
+
+# Keycloak's admin console and master realm answer only clients in ADMIN_ALLOW.
+# The realm ronl, which the apps and the backend use, stays open.
+{$LOCAL_KEYCLOAK_URL} {
+	@admin {
+		path /admin /admin/* /realms/master /realms/master/*
+		not remote_ip {$ADMIN_ALLOW:private_ranges}
+	}
+	respond @admin 403
+	# Keycloak drops ;-parameters from a path segment, the path matcher above does
+	# not: /realms/master;x/... or /admin;x/... would pass the gate and still reach
+	# the master realm or the admin API. No Keycloak flow uses them, so any ; in
+	# the (decoded) path is refused, for every caller. The path matcher stays: it
+	# normalises // and .. first.
+	@matrix path_regexp kc_matrix ;
+	respond @matrix 400
+
+	import keycloak_security_headers
+	reverse_proxy keycloak:8080 {
+		# Handle WebSocket connections
+		flush_interval -1
+	}
+}
+
+# Operaton, as ronl-business-api runs it in production (#415 there):
+# operaton-engine-rest.caddy is that repository's file, copied unchanged
+# (deployment/vm/caddy/operaton-engine-rest.caddy, proven by its harness in
+# deployment/vm/operaton/test/). Reading the rules and evaluating a decision are
+# public, as the read-only user publicReader (OPERATON_PUBLIC_READER_AUTH, set
+# at Caddy's start-up); every other /engine-rest path needs the caller's own
+# credentials. On top of that, a client outside ADMIN_ALLOW gets 403 on the web
+# apps (Cockpit, Tasklist, Admin) and on any request that carries credentials,
+# so from outside only the public, credential-free paths remain. The backend
+# reaches Operaton directly (OPERATON_BASE_URL), not through Caddy.
+{$LOCAL_OPERATON_URL} {
+	@outside_credentialed {
+		not remote_ip {$ADMIN_ALLOW:private_ranges}
+		header Authorization *
+	}
+	@outside_webapps {
+		not remote_ip {$ADMIN_ALLOW:private_ranges}
+		not path /engine-rest/*
+	}
+	handle @outside_credentialed {
+		respond 403
+	}
+	handle @outside_webapps {
+		respond 403
+	}
+
+	import operaton-engine-rest.caddy
+
+	# Cockpit, Tasklist, Admin and the rest, with strict headers.
+	handle {
+		import enhanced_security_headers
+		reverse_proxy operaton:8080
+	}
+}

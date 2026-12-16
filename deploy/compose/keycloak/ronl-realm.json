@@ -1,0 +1,46 @@
+{
+  "realm": "ronl",
+  "displayName": "ronl",
+  "enabled": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "lde-author",
+        "description": "May change shared state in the Linked Data Explorer and publish from the TTL editor"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "linked-data-explorer",
+      "name": "Linked Data Explorer",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": ["${LDE_URL}/*"],
+      "webOrigins": ["${LDE_URL}"],
+      "attributes": {
+        "post.logout.redirect.uris": "${LDE_URL}/*",
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "ttl-editor",
+      "name": "TTL editor",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": ["${EDITOR_URL}/*"],
+      "webOrigins": ["${EDITOR_URL}"],
+      "attributes": {
+        "post.logout.redirect.uris": "${EDITOR_URL}/*",
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ]
+}

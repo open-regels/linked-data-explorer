@@ -1,7 +1,7 @@
 {
   "name": "@linked-data-explorer/frontend",
   "private": true,
-  "version": "2026.12.5",
+  "version": "2026.12.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "lint:fix": "eslint . --fix",
-    "test": "node scripts/runtime-config.app.test.mjs && vitest run --coverage",
+    "test": "node scripts/runtime-config.app.test.mjs && node scripts/serve.test.mjs && vitest run --coverage",
     "test:watch": "vitest",
     "format": "prettier --write .",
     "check-format": "prettier --check ."

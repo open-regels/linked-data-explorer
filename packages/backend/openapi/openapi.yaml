@@ -42,10 +42,8 @@ info:
     email: steven.gort@ictu.nl
     url: https://iou-architectuur.open-regels.nl/
 servers:
-  - url: https://backend.linkeddata.open-regels.nl/v1
-    description: Production
-  - url: https://acc.backend.linkeddata.open-regels.nl/v1
-    description: Acceptance
+  - url: https://backend.example.invalid/v1
+    description: Replaced when served
 tags:
   - name: Health & monitoring
     description: Whether this instance, its build and its dependencies are working.
@@ -71,12 +69,19 @@ paths:
       tags: [Health & monitoring]
       summary: Service health, build and dependency status
       description: >-
-        200 when TriplyDB and Operaton are reachable, 503 otherwise. An
-        incomplete SHACL shape set or an untracked build is reported in the body
-        but never changes the status.
+        200 when Operaton is reachable, 503 when it is not. TriplyDB being down
+        does not change that: the status is `degraded` but the HTTP code stays
+        200, so a deploy gate or platform probe does not act on it. TriplyDB
+        counts as down when any probed endpoint is: `services.triplydb.endpoints`
+        names each one (the default endpoint, or with a read target DMN
+        discovery, RONL and facts), so an operator sees which is unreachable.
+        An incomplete SHACL shape set or an untracked build is reported in the
+        body but never changes the status.
       responses:
         '200':
-          description: Healthy.
+          description: >-
+            Healthy, or degraded because TriplyDB is down (`status` is
+            `degraded` and `services.triplydb.endpoints` says which endpoint).
           headers:
             API-Version:
               $ref: '#/components/headers/ApiVersion'
@@ -86,7 +91,7 @@ paths:
                 $ref: '#/components/schemas/Health'
         '503':
           description: >-
-            Degraded (a dependency is down) or unhealthy (the check itself
+            Degraded because Operaton is down (TriplyDB may be down too) or unhealthy (the check itself
             failed; `error` says why).
           headers:
             API-Version:
@@ -6248,7 +6253,7 @@ components:
           required: [triplydb, operaton]
           properties:
             triplydb:
-              $ref: '#/components/schemas/DependencyStatus'
+              $ref: '#/components/schemas/TriplyDbStatus'
             operaton:
               $ref: '#/components/schemas/DependencyStatus'
         shacl:
@@ -6308,6 +6313,50 @@ components:
         lastCheck:
           type: string
           format: date-time
+    TriplyDbStatus:
+      description: >-
+        TriplyDB as a dependency. `status` is down when any probed endpoint is;
+        `latency` is that of the default endpoint (or of DMN discovery when the
+        read target supplies the default). `endpoints` lists the probes, run in
+        parallel with a time limit.
+      allOf:
+        - $ref: '#/components/schemas/DependencyStatus'
+        - type: object
+          properties:
+            endpoints:
+              type: object
+              description: >-
+                Per probed endpoint. `default` is the configured
+                `TRIPLYDB_ENDPOINT` (left out when it is the read target's DMN
+                discovery endpoint); `dmnDiscovery`, `ronl` and `facts` are the
+                read target's datasets and are present only with a read target.
+              properties:
+                default:
+                  $ref: '#/components/schemas/TriplyDbEndpointStatus'
+                dmnDiscovery:
+                  $ref: '#/components/schemas/TriplyDbEndpointStatus'
+                ronl:
+                  $ref: '#/components/schemas/TriplyDbEndpointStatus'
+                facts:
+                  $ref: '#/components/schemas/TriplyDbEndpointStatus'
+              additionalProperties: false
+    TriplyDbEndpointStatus:
+      type: object
+      required: [status, latency, url]
+      properties:
+        status:
+          type: string
+          enum: [up, down]
+        latency:
+          type: number
+          description: Round trip in milliseconds; 0 when the endpoint is down.
+        url:
+          type: string
+          description: The SPARQL endpoint that was probed, without credentials.
+        dataset:
+          type: string
+          description: The TriplyDB dataset, for the read target's endpoints.
+          examples: [RONL]
     ShaclLayerStatus:
       type: object
       description: >-

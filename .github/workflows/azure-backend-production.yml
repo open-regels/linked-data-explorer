@@ -501,6 +501,14 @@ jobs:
             exit 1
           fi
 
+      # TriplyDB being down is not the deploy's fault, so it never fails one, but
+      # the run must show it: one warning per endpoint /v1/health reports down
+      # (dataset and URL), and a line in the job summary.
+      - name: Warn about TriplyDB endpoints that are down
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/triplydb-health-warnings.mjs https://backend.linkeddata.open-regels.nl/v1/health
+
       - name: Deployment success
         if: success()
         run: |
