@@ -71,6 +71,31 @@ describe('resolveLogo', () => {
     expect(result).toBe('https://resolved.example.com/logo.png');
   });
 
+  test('sends an escaped account and dataset encoded once', async () => {
+    mockFetchAssets([]);
+
+    await resolveLogo(
+      './assets/logo.png',
+      'https://api.example.org/datasets/a%20b/d/services/d/sparql'
+    );
+
+    const url = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(url).toContain('account=a+b');
+    expect(new URL(url, 'http://x').searchParams.get('account')).toBe('a b');
+  });
+
+  test('a malformed escape in the endpoint means no request and no throw', async () => {
+    global.fetch = vi.fn();
+
+    expect(
+      await resolveLogo(
+        './assets/logo.png',
+        'https://api.example.org/datasets/%E0%A4%A/d/services/d/sparql'
+      )
+    ).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   test('returns null when no asset matches the filename', async () => {
     mockFetchAssets([
       { id: 'a1', name: 'other.png', url: 'https://resolved.example.com/other.png' },
@@ -109,6 +134,50 @@ describe('resolveLogo', () => {
     expect(global.fetch).toHaveBeenCalledWith(expect.any(String), {
       headers: { Authorization: 'Bearer secret-token' },
     });
+  });
+});
+
+describe('resolveLogo — asset URLs on another instance', () => {
+  const OTHER_ENDPOINT = 'https://api.triply.example.org/datasets/org/facts/services/facts/sparql';
+
+  test('a complete asset URL on any host is returned as-is, no fetch', async () => {
+    global.fetch = vi.fn();
+    const url = 'https://api.triply.example.org/datasets/org/ds/assets/logo.png/v9';
+    expect(await resolveLogo(url, OTHER_ENDPOINT)).toBe(url);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('an incomplete asset URL on a non-triply.cc host is resolved through the assets API', async () => {
+    mockFetchAssets([{ id: 'a1', name: 'logo.png', url: 'https://resolved.example.com/logo.png' }]);
+    const result = await resolveLogo(
+      'https://triply.example.org/org/facts/assets/logo.png',
+      OTHER_ENDPOINT
+    );
+    expect(result).toBe('https://resolved.example.com/logo.png');
+  });
+
+  test('an incomplete asset URL on a foreign host is returned unchanged when nothing matches, and never fetched', async () => {
+    mockFetchAssets([]);
+    const url = 'https://vendor.example.net/org/facts/assets/logo.png';
+    expect(await resolveLogo(url, ENDPOINT)).toBe(url);
+    expect(
+      vi
+        .mocked(global.fetch)
+        .mock.calls.every(([target]) => String(target).startsWith('http://localhost:3001'))
+    ).toBe(true);
+  });
+
+  test('an incomplete asset URL on the configured host that matches nothing gives null', async () => {
+    mockFetchAssets([]);
+    expect(
+      await resolveLogo('https://open-regels.triply.cc/stevengort/facts/assets/none.png', ENDPOINT)
+    ).toBeNull();
+    expect(
+      await resolveLogo(
+        'https://API.open-regels.triply.cc/stevengort/facts/assets/none.png',
+        ENDPOINT
+      )
+    ).toBeNull();
   });
 });
 

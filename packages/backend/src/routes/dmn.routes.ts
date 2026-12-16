@@ -30,7 +30,7 @@ const router = Router();
  *
  * NEW: Optional query parameter 'endpoint' for dynamic TriplyDB endpoint selection
  * NEW: Optional query parameter 'refresh' to bypass cache and fetch fresh data
- * Example: GET /api/dmns?endpoint=https://api.open-regels.triply.cc/datasets/stevengort/Facts/services/facts/sparql
+ * Example: GET /api/dmns?endpoint=<base>/datasets/<account>/Facts/services/facts/sparql
  * Example: GET /api/dmns?refresh=true
  *
  * If no endpoint is provided, uses default from config (TRIPLYDB_ENDPOINT)

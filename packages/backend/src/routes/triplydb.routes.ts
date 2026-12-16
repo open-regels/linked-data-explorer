@@ -6,6 +6,7 @@ import * as triplydbService from '../services/triplydb.service';
 import { logger } from '../utils/logger';
 import { sendProblem } from '../utils/problem';
 import { refuseTarget, checkSparqlEndpoint } from '../utils/outboundUrl';
+import { assetsListUrl, assetUiUrl } from '../utils/triplydbAssets';
 
 const router = Router();
 
@@ -39,6 +40,32 @@ export function requirePublishTarget(req: Request, res: Response, next: NextFunc
 router.get('/publish-target', requirePublishTarget, (_req: Request, res: Response) => {
   res.set('API-Version', packageJson.version);
   res.status(200).json(triplydbService.publishTarget());
+});
+
+/**
+ * Reading needs the server's TriplyDB account (LDE #335), not a token.
+ * Without it, or with a refused base URL, these routes answer 503.
+ */
+export function requireReadTarget(req: Request, res: Response, next: NextFunction): void {
+  if (triplydbService.readTarget()) {
+    next();
+    return;
+  }
+  sendProblem(res, req, {
+    status: 503,
+    title: 'TriplyDB not configured',
+    detail: 'No TriplyDB is configured on this backend',
+  });
+}
+
+/**
+ * GET /v1/triplydb/read-target
+ * Where the explorers and editors read from: base URL, account and the SPARQL
+ * endpoint of each fixed dataset. Public, and never the token.
+ */
+router.get('/read-target', requireReadTarget, (_req: Request, res: Response) => {
+  res.set('API-Version', packageJson.version);
+  res.status(200).json(triplydbService.readTarget());
 });
 
 /** TriplyDB's own rule for dataset names; it also keeps a write inside the account. */
@@ -202,7 +229,7 @@ router.post(
  *
  * Request body:
  * {
- *   "endpoint": "https://api.open-regels.triply.cc/datasets/.../sparql",
+ *   "endpoint": "<base>/datasets/.../sparql",
  *   "query": "SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 10"
  * }
  *
@@ -467,7 +494,7 @@ router.post(
  *     {
  *       "id": "6971d972d24ef89d5d015ef7",
  *       "name": "Sociale_Verzekeringsbank_logo.png",
- *       "url": "https://open-regels.triply.cc/stevengort/facts/assets/6971d972d24ef89d5d015ef7",
+ *       "url": "<UI host>/<account>/facts/assets/6971d972d24ef89d5d015ef7",
  *       "size": 65536,
  *       "contentType": "image/png"
  *     }
@@ -497,8 +524,15 @@ router.get('/assets', async (req: Request, res: Response) => {
       dataset: dataset as string,
     });
 
-    const baseUrl = 'https://api.open-regels.triply.cc';
-    const url = `${baseUrl}/datasets/${encodeURIComponent(String(account))}/${encodeURIComponent(String(dataset))}/assets`;
+    const url = assetsListUrl(String(account), String(dataset));
+    if (!url) {
+      sendProblem(res, req, {
+        status: 503,
+        title: 'TriplyDB not configured',
+        detail: 'No TriplyDB is configured on this backend',
+      });
+      return;
+    }
 
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -543,9 +577,7 @@ router.get('/assets', async (req: Request, res: Response) => {
       id: asset.identifier,
       name: asset.assetName,
       // Use the actual URL from TriplyDB's version endpoint
-      url:
-        asset.versions[0]?.url ||
-        `https://open-regels.triply.cc/${account}/${dataset}/assets/${asset.identifier}`,
+      url: asset.versions[0]?.url || assetUiUrl(String(account), String(dataset), asset.identifier),
       size: asset.versions[0]?.fileSize || 0,
       contentType: 'image/png', // TriplyDB doesn't provide this, assume PNG
     }));

@@ -18,6 +18,12 @@ export const BACKEND_ENV: Record<string, string> = {
   // The anonymous test deploy to TestOnly (#163), which test-deploy.spec.ts proves.
   TEST_DEPLOY_ENABLED: 'true',
   TRIPLYDB_ENDPOINT: 'https://triplydb.invalid/sparql',
+  // The run's own made-up TriplyDB: the read target is built from these, and
+  // nothing in the run can reach it (.invalid never resolves). The base must
+  // pass the allowlist, or read-target answers 503.
+  TRIPLYDB_BASE_URL: 'https://api.triplydb.invalid',
+  TRIPLYDB_ACCOUNT: 'e2e-account',
+  TRIPLYDB_ALLOWED_HOSTS: 'api.triplydb.invalid',
   CORS_ORIGIN: 'http://localhost:4173',
   // The run's own database, lde_e2e only (support/database.ts); the backend's
   // start-up migrations create its tables.

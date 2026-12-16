@@ -15,6 +15,8 @@ import {
   listGraphs,
   publishConfigProblem,
   publishTarget,
+  readConfigProblem,
+  readTarget,
   serverConfig,
   testConnection,
   updateService,
@@ -393,15 +395,21 @@ describe('non-Error transport failures', () => {
   });
 });
 
+/** Sets the TriplyDB base URL and account (shared by reads and publishing) and the token. */
+function setTriplyDb(baseUrl: string, account: string, apiToken: string) {
+  Object.assign(config.triplydb, { baseUrl, account });
+  Object.assign(config.triplydb.publish, { apiToken });
+}
+
 describe('publishTarget (ttl-editor#234)', () => {
-  const saved = { ...config.triplydb.publish };
+  const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+  const savedPublish = { ...config.triplydb.publish };
   afterEach(() => {
-    Object.assign(config.triplydb.publish, saved);
+    Object.assign(config.triplydb, saved);
+    Object.assign(config.triplydb.publish, savedPublish);
   });
 
-  function set(baseUrl: string, account: string, apiToken: string) {
-    Object.assign(config.triplydb.publish, { baseUrl, account, apiToken });
-  }
+  const set = setTriplyDb;
 
   test('answers base URL and account, without the token, when all three are set', () => {
     set('https://api.open-regels.triply.cc', 'stevengort', 'secret');
@@ -427,14 +435,14 @@ describe('publishTarget (ttl-editor#234)', () => {
 describe('publishConfigProblem (#336)', () => {
   // Account and token set but the base URL refused used to disable publishing
   // without a word: every publish answered 503 and nothing said why.
-  const saved = { ...config.triplydb.publish };
+  const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+  const savedPublish = { ...config.triplydb.publish };
   afterEach(() => {
-    Object.assign(config.triplydb.publish, saved);
+    Object.assign(config.triplydb, saved);
+    Object.assign(config.triplydb.publish, savedPublish);
   });
 
-  function set(baseUrl: string, account: string, apiToken: string) {
-    Object.assign(config.triplydb.publish, { baseUrl, account, apiToken });
-  }
+  const set = setTriplyDb;
 
   test.each([
     [
@@ -499,17 +507,15 @@ describe('a failed upload names TriplyDB’s reason, not its whole answer (#336)
 });
 
 describe('serverConfig (ttl-editor#234)', () => {
-  const saved = { ...config.triplydb.publish };
+  const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+  const savedPublish = { ...config.triplydb.publish };
   afterEach(() => {
-    Object.assign(config.triplydb.publish, saved);
+    Object.assign(config.triplydb, saved);
+    Object.assign(config.triplydb.publish, savedPublish);
   });
 
   test('builds the config from the server settings plus the dataset', () => {
-    Object.assign(config.triplydb.publish, {
-      baseUrl: 'https://api.open-regels.triply.cc',
-      account: 'stevengort',
-      apiToken: 'secret',
-    });
+    setTriplyDb('https://api.open-regels.triply.cc', 'stevengort', 'secret');
 
     expect(serverConfig('PublishTest')).toEqual({
       baseUrl: 'https://api.open-regels.triply.cc',
@@ -520,9 +526,105 @@ describe('serverConfig (ttl-editor#234)', () => {
   });
 
   test('throws when publishing is not configured', () => {
-    Object.assign(config.triplydb.publish, { account: '', apiToken: '' });
+    setTriplyDb('https://api.open-regels.triply.cc', '', '');
 
     expect(() => serverConfig('PublishTest')).toThrow('Publishing is not configured');
+  });
+});
+
+describe('readTarget (LDE #335)', () => {
+  const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+  const savedPublish = { ...config.triplydb.publish };
+  afterEach(() => {
+    Object.assign(config.triplydb, saved);
+    Object.assign(config.triplydb.publish, savedPublish);
+  });
+
+  test('answers the three endpoints of the default base URL and the account', () => {
+    setTriplyDb('https://api.open-regels.triply.cc', 'stevengort', '');
+
+    expect(readTarget()).toEqual({
+      baseUrl: 'https://api.open-regels.triply.cc',
+      account: 'stevengort',
+      endpoints: {
+        dmnDiscovery:
+          'https://api.open-regels.triply.cc/datasets/stevengort/DMN-discovery/services/DMN-discovery/sparql',
+        ronl: 'https://api.open-regels.triply.cc/datasets/stevengort/RONL/services/RONL/sparql',
+        facts: 'https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql',
+      },
+    });
+  });
+
+  test('needs no token', () => {
+    setTriplyDb('https://api.open-regels.triply.cc', 'stevengort', '');
+
+    expect(readTarget()).not.toBeNull();
+  });
+
+  test('joins a base URL that ends in a slash with a single slash', () => {
+    const allowed = config.outbound.triplydbAllowedHosts;
+    config.outbound.triplydbAllowedHosts = [...allowed, 'triply.example.org'];
+    try {
+      setTriplyDb('https://triply.example.org/', 'org', '');
+
+      expect(readTarget()?.endpoints.ronl).toBe(
+        'https://triply.example.org/datasets/org/RONL/services/RONL/sparql'
+      );
+    } finally {
+      config.outbound.triplydbAllowedHosts = allowed;
+    }
+  });
+
+  test('percent-encodes the account in every endpoint', () => {
+    setTriplyDb('https://api.open-regels.triply.cc', 'a b/c', '');
+
+    const endpoints = Object.values(readTarget()?.endpoints ?? {});
+    expect(endpoints).toHaveLength(3);
+    for (const endpoint of endpoints) {
+      expect(endpoint).toContain('/datasets/a%20b%2Fc/');
+    }
+  });
+
+  test.each([
+    ['no account', 'https://api.open-regels.triply.cc', ''],
+    ['a host outside TRIPLYDB_ALLOWED_HOSTS', 'https://evil.example', 'stevengort'],
+    ['plain http', 'http://api.open-regels.triply.cc', 'stevengort'],
+  ])('answers null with %s', (_label, baseUrl, account) => {
+    setTriplyDb(baseUrl, account, '');
+
+    expect(readTarget()).toBeNull();
+  });
+});
+
+describe('readConfigProblem (LDE #335)', () => {
+  const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+  afterEach(() => {
+    Object.assign(config.triplydb, saved);
+  });
+
+  test.each([
+    [
+      'a host outside TRIPLYDB_ALLOWED_HOSTS',
+      'https://evil.example',
+      /not an allowed TriplyDB host/,
+    ],
+    ['plain http', 'http://api.open-regels.triply.cc', /must use https/],
+  ])('names the reason with %s', (_label, baseUrl, reason) => {
+    setTriplyDb(baseUrl, 'stevengort', '');
+
+    expect(readConfigProblem()).toMatch(reason);
+  });
+
+  test('is null when reads are configured', () => {
+    setTriplyDb('https://api.open-regels.triply.cc', 'stevengort', '');
+
+    expect(readConfigProblem()).toBeNull();
+  });
+
+  test('is null when no account is set (reads are simply not set up)', () => {
+    setTriplyDb('https://evil.example', '', '');
+
+    expect(readConfigProblem()).toBeNull();
   });
 });
 

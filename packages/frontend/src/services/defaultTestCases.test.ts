@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { setReadTargetForTests } from '../readTarget';
+import { TEST_READ_TARGET } from '../test/runtimeConfig';
 import { getTemplateTestCases, initializeDefaultTestCases } from './defaultTestCases';
 import { clearAllTestCases, getTestCasesForChain } from './testCaseStorage';
 
@@ -8,6 +10,39 @@ const ENDPOINT = 'https://api.open-regels.triply.cc/datasets/x/facts/sparql';
 
 beforeEach(() => {
   clearAllTestCases();
+});
+
+afterEach(() => {
+  setReadTargetForTests(TEST_READ_TARGET);
+  vi.restoreAllMocks();
+});
+
+describe('initializeDefaultTestCases without an explicit endpoint', () => {
+  test('seeds under the facts endpoint of the read target', () => {
+    initializeDefaultTestCases();
+    expect(
+      getTestCasesForChain(TEST_READ_TARGET.endpoints.facts, ['SVB_LeeftijdsInformatie'])
+    ).not.toEqual([]);
+    expect(getTemplateTestCases('age-verification').length).toBeGreaterThan(0);
+  });
+
+  test('seeds nothing without a read target, and logs it once', () => {
+    setReadTargetForTests(null);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    initializeDefaultTestCases();
+    initializeDefaultTestCases();
+    expect(
+      getTestCasesForChain(TEST_READ_TARGET.endpoints.facts, ['SVB_LeeftijdsInformatie'])
+    ).toEqual([]);
+    expect(getTemplateTestCases('age-verification')).toEqual([]);
+    expect(log.mock.calls.filter(([m]) => String(m).includes('no read target'))).toHaveLength(1);
+  });
+
+  test('an explicit endpoint still seeds without a read target', () => {
+    setReadTargetForTests(null);
+    initializeDefaultTestCases(ENDPOINT);
+    expect(getTestCasesForChain(ENDPOINT, ['SVB_LeeftijdsInformatie'])).not.toEqual([]);
+  });
 });
 
 describe('initializeDefaultTestCases', () => {

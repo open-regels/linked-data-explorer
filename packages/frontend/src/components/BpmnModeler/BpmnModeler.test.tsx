@@ -225,6 +225,55 @@ describe('BpmnModeler — bootstrap', () => {
     );
     expect(setStoredVersion).toHaveBeenCalledWith('example_awb_process', 1);
   });
+
+  function slowSeed() {
+    getProcesses.mockReturnValue([]);
+    hydrateFromServer.mockResolvedValue([]);
+    getStoredVersion.mockImplementation((id: string) =>
+      id === 'example_awb_process' ? 0 : Infinity
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    global.fetch = vi
+      .fn()
+      .mockReturnValue(
+        gate.then(() => ({ text: async () => '<bpmn:definitions id="SeededExample"/>' }))
+      );
+    return release;
+  }
+
+  test('with nothing selected, the first example is selected when seeding ends', async () => {
+    const release = slowSeed();
+    render(<BpmnModeler endpoint="e" />);
+    expect(screen.getByText('active:none')).toBeTruthy();
+
+    getProcesses.mockReturnValue([process({ id: 'example_awb_process' })]);
+    await act(async () => release());
+
+    expect(await screen.findByText('active:example_awb_process')).toBeTruthy();
+    expect(screen.getByText('canvas-xml:<bpmn:definitions id="SeededExample"/>')).toBeTruthy();
+  });
+
+  test('a process created while seeding is still running stays selected when seeding ends', async () => {
+    const release = slowSeed();
+    render(<BpmnModeler endpoint="e" />);
+
+    await userEvent.click(screen.getByText('create-process'));
+    const created = saveProcess.mock.calls[0][0] as BpmnProcess;
+    expect(screen.getByText(`active:${created.id}`)).toBeTruthy();
+
+    getProcesses.mockReturnValue([created, process({ id: 'example_awb_process' })]);
+    await act(async () => release());
+    await vi.waitFor(() =>
+      expect(screen.getByText(`processes:${created.id},example_awb_process`)).toBeTruthy()
+    );
+
+    expect(screen.getByText(`active:${created.id}`)).toBeTruthy();
+    expect(screen.getByText(`canvas-xml:${created.xml}`)).toBeTruthy();
+    expect(screen.queryByText(/SeededExample/)).toBeNull();
+  });
 });
 
 describe('BpmnModeler — create / import / load / save / delete', () => {

@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { TRIPLYDB_DATASETS, sparqlEndpoint } from './triplydbDatasets';
 
 // Load environment variables
 dotenv.config();
@@ -65,6 +66,16 @@ const positiveInt = (value: string | undefined, fallback: number): number => {
   return parsed > 0 ? parsed : fallback;
 };
 
+const triplydbBaseUrl = (
+  process.env.TRIPLYDB_BASE_URL || 'https://api.open-regels.triply.cc'
+).replace(/\/+$/, '');
+const triplydbAccount = process.env.TRIPLYDB_ACCOUNT || '';
+const triplydbEndpoint =
+  process.env.TRIPLYDB_ENDPOINT ||
+  (triplydbAccount
+    ? sparqlEndpoint(triplydbBaseUrl, triplydbAccount, TRIPLYDB_DATASETS.dmnDiscovery)
+    : '');
+
 /**
  * Application configuration
  */
@@ -80,20 +91,24 @@ export const config = {
   corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
 
   triplydb: {
-    endpoint: process.env.TRIPLYDB_ENDPOINT || '',
+    /**
+     * The default SPARQL endpoint of the explorer. Unset, it is the
+     * DMN-discovery endpoint of the base URL and account below (LDE #335).
+     */
+    endpoint: triplydbEndpoint,
     timeout: parseInt(process.env.TRIPLYDB_TIMEOUT || '30000', 10),
     /**
-     * Where the editors publish to (ttl-editor#234). The token lives only
-     * here, never in a browser. Without account and token the backend still
-     * starts; only publishing answers 503.
+     * The TriplyDB this backend reads from and publishes to (ttl-editor#234,
+     * LDE #335). A trailing slash made every TriplyDB URL `…//datasets/` (#336).
+     */
+    baseUrl: triplydbBaseUrl,
+    account: triplydbAccount,
+    /**
+     * What only publishing needs (ttl-editor#234). The token lives only here,
+     * never in a browser. Without account and token the backend still starts;
+     * only publishing answers 503.
      */
     publish: {
-      // A trailing slash made every TriplyDB URL `…//datasets/` (#336).
-      baseUrl: (process.env.TRIPLYDB_BASE_URL || 'https://api.open-regels.triply.cc').replace(
-        /\/+$/,
-        ''
-      ),
-      account: process.env.TRIPLYDB_ACCOUNT || '',
       apiToken: process.env.TRIPLYDB_API_TOKEN || '',
     },
   },
@@ -281,7 +296,10 @@ const validateConfig = () => {
   });
 
   if (missing.length > 0 && !config.isTest()) {
-    throw new Error(`Missing required configuration: ${missing.join(', ')}`);
+    const hint = missing.includes('triplydb.endpoint')
+      ? ' (triplydb.endpoint: set TRIPLYDB_ENDPOINT or TRIPLYDB_ACCOUNT)'
+      : '';
+    throw new Error(`Missing required configuration: ${missing.join(', ')}${hint}`);
   }
 };
 

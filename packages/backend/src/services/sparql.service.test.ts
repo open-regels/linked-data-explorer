@@ -14,9 +14,11 @@ jest.mock('../utils/outboundHttp', () => ({ createOutboundClient: jest.fn() }));
 
 const configMock = {
   triplydb: {
+    baseUrl: 'https://triply.example.org',
     endpoint: 'https://api.example/datasets/acct/facts/services/facts/sparql',
     timeout: 30000,
   },
+  outbound: { triplydbAllowedHosts: ['triply.example.org'] },
 };
 jest.mock('../utils/config', () => ({
   __esModule: true,
@@ -449,10 +451,58 @@ describe('logo resolution', () => {
     const [dmn] = await service().getAllDmns(DEFAULT_ENDPOINT);
 
     expect(dmn.logoUrl).toBe('https://cdn.example/svb.png');
-    expect(mockGet).toHaveBeenCalledWith(
-      'https://api.open-regels.triply.cc/datasets/acct/facts/assets',
-      { timeout: 5000 }
+    expect(mockGet).toHaveBeenCalledWith('https://triply.example.org/datasets/acct/facts/assets', {
+      timeout: 5000,
+    });
+  });
+
+  test('queries the configured base URL, never the endpoint host', async () => {
+    const evil = 'https://evil.example/datasets/acct/facts/services/facts/sparql';
+    respondWith({ main: [rowWithLogo()] });
+    mockGet.mockResolvedValue({ data: [] });
+
+    await service().getAllDmns(evil);
+
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith('https://triply.example.org/datasets/acct/facts/assets', {
+      timeout: 5000,
+    });
+  });
+
+  test('encodes an escaped account and dataset once, not twice', async () => {
+    respondWith({ main: [rowWithLogo()] });
+    mockGet.mockResolvedValue({ data: [] });
+
+    await service().getAllDmns('https://x.example/datasets/a%20b/d/services/d/sparql');
+
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet.mock.calls[0][0]).toContain('/datasets/a%20b/d/');
+  });
+
+  test('a malformed escape in the endpoint means no lookup and no logo', async () => {
+    respondWith({ main: [rowWithLogo()] });
+
+    const [dmn] = await service().getAllDmns(
+      'https://x.example/datasets/%E0%A4%A/d/services/d/sparql'
     );
+
+    expect(mockGet).not.toHaveBeenCalled();
+    expect(dmn.logoUrl).toBeUndefined();
+  });
+
+  test('a refused base URL (http) means no lookup and no logo', async () => {
+    const saved = configMock.triplydb.baseUrl;
+    configMock.triplydb.baseUrl = 'http://triply.example.org';
+    try {
+      respondWith({ main: [rowWithLogo()] });
+
+      const [dmn] = await service().getAllDmns(DEFAULT_ENDPOINT);
+
+      expect(mockGet).not.toHaveBeenCalled();
+      expect(dmn.logoUrl).toBeUndefined();
+    } finally {
+      configMock.triplydb.baseUrl = saved;
+    }
   });
 
   test('strips any directory prefix from the filename before matching', async () => {
