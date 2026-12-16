@@ -4,12 +4,12 @@ A composite action that starts an LDE stack on the runner (#425), for
 journeys in this repository and in others (the TTL editor, ttl-editor#305;
 later RBA, ronl-business-api#265):
 
-| Service     | Image (by digest)                | Address                               | When               |
-| ----------- | -------------------------------- | ------------------------------------- | ------------------ |
-| Operaton    | `operaton/operaton:2.1.5`        | `http://localhost:8081/engine-rest`   | always             |
-| Keycloak    | `quay.io/keycloak/keycloak:23.0` | `http://localhost:8080`, realm `ronl` | always             |
-| Postgres    | `postgres:16-alpine`             | `localhost:5432`, database `lde_e2e`  | `postgres: 'true'` |
-| LDE backend | built from this action's commit  | `http://localhost:3001`               | `backend: 'true'`  |
+| Service     | Image (by digest)                          | Address                               | When               |
+| ----------- | ------------------------------------------ | ------------------------------------- | ------------------ |
+| Operaton    | `mirror.gcr.io/operaton/operaton:2.1.5`    | `http://localhost:8081/engine-rest`   | always             |
+| Keycloak    | `quay.io/keycloak/keycloak:23.0`           | `http://localhost:8080`, realm `ronl` | always             |
+| Postgres    | `mirror.gcr.io/library/postgres:16-alpine` | `localhost:5432`, database `lde_e2e`  | `postgres: 'true'` |
+| LDE backend | built from this action's commit            | `http://localhost:3001`               | `backend: 'true'`  |
 
 The digests are the ones `ronl-business-api`'s `docker-compose.yml` runs.
 Nothing reaches a shared service: everything listens on the runner.

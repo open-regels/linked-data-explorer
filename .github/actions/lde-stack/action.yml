@@ -96,7 +96,7 @@ runs:
       run: |
         docker run -d --name lde-operaton -p "$OPERATON_PORT:8080" \
           -e JAVA_OPTS=-Doperaton.bpm.run.example.enabled=false \
-          operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+          mirror.gcr.io/operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
 
     - name: Start Postgres
       if: inputs.postgres == 'true'
@@ -105,7 +105,7 @@ runs:
         docker run -d --name lde-postgres -p 5432:5432 \
           -e POSTGRES_DB=lde_e2e -e POSTGRES_USER=lde_e2e \
           -e POSTGRES_PASSWORD=ci-only-lde-e2e-db-password \
-          postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+          mirror.gcr.io/library/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
 
     # While the containers boot: the backend at this action's own commit.
     - name: Build the backend
