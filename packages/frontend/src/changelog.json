@@ -2,6 +2,211 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.5",
+      "status": "Released",
+      "date": "16 dec 2026",
+      "scope": "both",
+      "commits": [
+        {
+          "sha": "1daa11e",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The pin register records actions/setup-node v7.2.0",
+          "details": [
+            "Renovate's github-actions group (#442) moved actions/setup-node to v7.2.0 in every workflow but left SECURITY-PIPELINE.md at v7.1.0, so the required audit job failed its supply-chain check with a register finding. The register row is updated on the bump's own branch, as for earlier setup-node bumps. No workflow change beyond the pin."
+          ]
+        },
+        {
+          "sha": "a016f98",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The lockfile completeness check is fingerprinted and shared with TTL and RBA",
+          "details": [
+            "scripts/check-lockfile-complete.mjs and its test are now copied byte for byte into ttl-editor and ronl-business-api, where they run in the same required lockfile-review job and in deps:check. A new check-lockfile-complete.fingerprint.json records the SHA-256 of both files over their LF-normalised bytes, and the test checks both against it, so a changed copy fails and says to change all three repositories. A CRLF checkout still matches. This follows the runtime-config generator, which ttl-editor owns.",
+            "The script's issue references now carry the repository name (open-regels/linked-data-explorer#436 and #427), because the same text runs in the other two repositories. No change in behaviour. Any later change to the script or its test now needs all three repositories and their fingerprints updated together; #447 proposes the same for lockfile-diff.mjs and dependency-gate.mjs."
+          ]
+        },
+        {
+          "sha": "f3d03ea",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "An incomplete lockfile is refused, and tar is raised to 8.0.5",
+          "details": [
+            "A lockfile can lose a dependency without anything noticing: Renovate's #427 raised the tar override under libxmljs2 > node-gyp, but its lockfile only deleted node_modules/tar, and npm 11.21.3 reported \"up to date\" without adding it back. npm ls and npm ci do not report the gap, and #427's checks were green. The new scripts/check-lockfile-complete.mjs checks that every dependency an entry declares resolves to an entry, the way npm resolves it. It checks presence only, not versions, because overrides make a range mismatch legitimate, so it cannot see a lost nested copy when a different version is hoisted above it. Exit codes: 0 complete, 1 incomplete (each missing dependency named), 2 unreadable.",
+            "It runs in the required lockfile-review job, after the lockfile comparison and even if an earlier step failed, so a pull request like #427 still gets its report and then fails. Locally, npm run deps:check, and so the dev-server start and the pre-push hook, refuse an incomplete lockfile; npm run deps:lockfile runs the check alone and npm run test:scripts runs its tests.",
+            "The tar override is now ^8.0.5, restored with npm update tar --package-lock-only (node_modules/tar goes from 8.0.2 to 8.0.5, nothing else changes), and the cooldown exception for 8.0.2 is removed. Nothing to do after deploy; on a workstation run npm ci once, because the lockfile changed. Closes #436; #427 can be closed."
+          ]
+        },
+        {
+          "sha": "3ae4136",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The backend root page lists GET /v1/triplydb/read-target",
+          "details": [
+            "The root page lists one line per route in the registry, so the read-target route, a sub-route of /v1/triplydb, did not appear (#444). It now has its own router and registry entry in the Discovery group, registered before /v1/triplydb, and the /v1/triplydb line describes the SPARQL query proxy, publish target, publishing and TriplyDB assets. A test checks the root page, as JSON and as HTML.",
+            "The route itself behaves as before: same answer, API-Version header and 503 \"TriplyDB not configured\", no sign-in, and the token is never part of either answer. The deprecated /api/triplydb alias does not serve /read-target; the route is new and only the /v1 path is used. Closes #444."
+          ]
+        },
+        {
+          "sha": "938c6d5",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The Modeler keeps the selected process when the examples finish seeding",
+          "details": [
+            "When the BPMN Modeler opens it adds the example processes in the background and then selects the first one. It checked for an existing selection using the value from the moment the Modeler opened, which is always empty, so a process the user created or opened while seeding was still running was replaced on the canvas by the first example.",
+            "The Modeler now checks the selection as it is when seeding ends, and selects the first example only if nothing is selected. A unit test covers both cases. Found because the assets-bpmn E2E journey began to fail on it every time."
+          ]
+        },
+        {
+          "sha": "9a46e06",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The CI stack carries the TriplyDB settings, and endpoint names are encoded once",
+          "details": [
+            "Fixes from the final review of the TriplyDB read target (#335). The CI stack action's backend-env.json now carries the same made-up TriplyDB settings as the E2E harness (TRIPLYDB_BASE_URL, TRIPLYDB_ACCOUNT and TRIPLYDB_ALLOWED_HOSTS), as its support test requires, so repositories that start LDE's backend through the action (ronl-business-api, ttl-editor) get a read target too and show the presets rather than the \"no TriplyDB\" notice. The backend README's CI example and .env.example list them; without TRIPLYDB_ACCOUNT the read target answers 503 and the explorer offers no TriplyDB presets.",
+            "The account and dataset read from a SPARQL endpoint's path are now decoded before they are encoded again into the assets URL, in the backend's organisation and vendor logo lookups and in the frontend's logo resolver and asset service; before, a name such as a%20b was sent as a%2520b. A malformed escape leads to no request. Real TriplyDB names are letters, digits and hyphens, so existing data is unaffected."
+          ]
+        },
+        {
+          "sha": "80bccc5",
+          "author": "Steven Gort",
+          "type": "test",
+          "subject": "E2E: TriplyDB endpoints follow the backend's read target",
+          "details": [
+            "A new journey proves that the explorer's TriplyDB endpoints come from the backend's settings rather than from the code. The E2E backend gets its own made-up TriplyDB on a .invalid host, which never resolves, so the run never reaches a real TriplyDB.",
+            "The journey checks that the read-target route answers with the configured base URL, account and the three endpoints; that the explorer selects DMN Discovery and offers it and RONL in the header picker and the settings panel; that Reset Defaults brings them back; and that with the read target answering 503 the explorer still starts with an empty endpoint, the notice in the settings panel and no presets. A live check against the real TriplyDB is deliberately left to the deploy's health checks."
+          ]
+        },
+        {
+          "sha": "f717271",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The explorer takes its TriplyDB endpoints from the backend's read target",
+          "details": [
+            "The explorer no longer has the open-regels TriplyDB host and account written into it (#335, step 2 of the container images). At start-up, after the configuration check and before sign-in and the first render, it fetches GET /v1/triplydb/read-target once and takes from it the preset endpoints (DMN Discovery and RONL, plus Local Jena in development builds), the endpoint selected on load, the endpoint the example test cases are seeded under, and the endpoint the ROPA editor's services list queries. Reset Defaults restores the same presets, and nothing a user chose is rewritten.",
+            "When the backend has no read target (not configured, an error, an invalid answer, or no answer within 5 seconds) the explorer still starts: it offers no presets, the endpoint picker and the ROPA services list say that the backend has no TriplyDB configured, and the example test cases are not seeded. After a cold start slower than 5 seconds the presets appear on the next reload.",
+            "The logo resolver recognises TriplyDB asset URLs by their path rather than the triply.cc domain; a logo on another host with the same path shape is shown as it is, and that host is never fetched. No change for users on the acceptance or production tiers."
+          ]
+        },
+        {
+          "sha": "8b01ad0",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The backend looks up TriplyDB assets on the configured instance",
+          "details": [
+            "The backend's own TriplyDB reads now go to the instance it is configured for (#335): GET /v1/triplydb/assets, the organisation logo lookup in the SPARQL service and the vendor logo lookup. A new utils/triplydbAssets.ts builds the assets list URL on TRIPLYDB_BASE_URL, with the account and dataset percent-encoded.",
+            "The configured base must pass the same check as the read target and publishing: https, and a host in TRIPLYDB_ALLOWED_HOSTS. If it does not, the assets route answers 503 \"TriplyDB not configured\" without fetching, so a caller's Bearer token is never forwarded to an unchecked host, and the logo lookups make no request.",
+            "Asset URLs are recognised by path, so another instance's URLs are handled too, but a lookup only ever goes to the configured instance. A URL on another host with the same path shape, such as a vendor's CDN, is returned unchanged when the configured instance has no such asset. No change on the acceptance or production tiers, which use the default host on the allowlist."
+          ]
+        },
+        {
+          "sha": "a16b705",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "New public endpoint GET /v1/triplydb/read-target",
+          "details": [
+            "The backend now says which TriplyDB the editors read from, built from the same settings that say where they publish (#335). TRIPLYDB_BASE_URL and TRIPLYDB_ACCOUNT move from the publish block to the TriplyDB block of the configuration and drive reads as well as publishing; TRIPLYDB_API_TOKEN stays publish-only. The new route needs no token and returns the base URL, the account and the DMN-discovery, RONL and facts SPARQL endpoints built from them. Without an account, or with a base URL that is plain http or outside TRIPLYDB_ALLOWED_HOSTS, it answers 503 \"TriplyDB not configured\", and the reason is logged at start-up. The token is never part of the answer.",
+            "TRIPLYDB_ENDPOINT becomes optional: unset, it defaults to the DMN-discovery endpoint on the configured instance, and the start-up check asks for TRIPLYDB_ENDPOINT or TRIPLYDB_ACCOUNT. The acceptance and production tiers set both today, so nothing changes there. For deploys: set TRIPLYDB_BASE_URL and TRIPLYDB_ACCOUNT together with TRIPLYDB_ALLOWED_HOSTS, or the read target answers 503. publish-target keeps its contract, and the route is in the OpenAPI document with a contract test."
+          ]
+        },
+        {
+          "sha": "67038ac",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "actions/setup-node updated to v7.2.0 (#442)",
+          "details": [
+            "Renovate's github-actions group. The pin register in SECURITY-PIPELINE.md was updated to v7.2.0 in 1daa11e."
+          ]
+        },
+        {
+          "sha": "ef440fc",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "@testing-library/user-event updated to ^14.6.14 (#441)",
+          "details": ["A frontend development dependency, used by the unit tests."]
+        },
+        {
+          "sha": "33170c4",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "@playwright/test updated to ^1.65.2 (#440)",
+          "details": ["The end-to-end test runner."]
+        },
+        {
+          "sha": "b92f5d1",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Vite refuses the old VITE_API_BASE_URL, and E2E tests config.js",
+          "details": [
+            "Fixes from the final review of the frontend runtime configuration. A .env.development.local (or shell variable) that still set VITE_API_BASE_URL was ignored without a word, because .env.development already supplies VITE_BACKEND_URL, so a developer who had pointed their local frontend at another backend was quietly moved back to localhost. Vite now refuses to start or build when VITE_API_BASE_URL is set, with a message to rename it in the .env.*.local file or environment. The check runs in every Vite command, Vitest included, against the .env files that command's mode loads and the shell, and never echoes the value.",
+            "For developers: rename VITE_API_BASE_URL to VITE_BACKEND_URL in any .env.*.local, or npm run dev will not start.",
+            "The E2E journey on the built frontend now checks that config.js names the run's backend, Keycloak and CPSV Editor stand-in and that the bundle inlines none of them, nor any production host. The README's environments section and .env.development describe the runtime config.js and its settings, and the design document is corrected to match."
+          ]
+        },
+        {
+          "sha": "a5a556e",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "Both frontend deploys check the shipped config.js and the bundle",
+          "details": [
+            "The acceptance and production frontend deploy workflows (the promotion calls the latter) gain a \"Shipped configuration\" step between the build and the deploy. It runs the shared generator's --check-dist and fails the job, so nothing is deployed, when dist/config.js does not name this tier's backend, Keycloak and CPSV Editor (for example a build made from the other tier's .env file), or when dist/assets/ contains any of the six tier hostnames of the backend, Keycloak or the CPSV Editor.",
+            "For release authors: a changelog entry that names a tier hostname now fails this step, so entries name the tier instead (see /bump-release). No action pin or permission changed."
+          ]
+        },
+        {
+          "sha": "dd3ca1d",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Every endpoint comes from config.js, not the bundle",
+          "details": [
+            "Every place the frontend needs the backend, Keycloak or CPSV Editor URL now asks getConfig() at the moment it uses it: the 18 backend readers, the sign-in, and the \"Publish via CPSV Editor\" link in the DSO explorer. The built bundle therefore no longer carries a tier's hostname, so the same build can serve any environment, as the container image needs. Nothing changes for users on the acceptance or production tiers.",
+            "The localhost fallbacks are gone: a missing setting is an error that names it, never a request to localhost. No module reads a setting when it is imported. The sign-in creates its Keycloak instance on first use from the values in config.js and still replaces it after a popup sign-in, as the TTL editor does. The unused VITE_*_URL type declarations are removed. A new test imports every reader with no config present and cross-checks that every caller of getConfig() is on its list."
+          ]
+        },
+        {
+          "sha": "2e7e66a",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "Tier hostnames are kept out of the changelog",
+          "details": [
+            "Three released changelog sentences named a tier's hostname: two in 0.4.0 and one in 2026.09.5. They now name the tier instead, with the same meaning. The Changelog tab bundles changelog.json into dist/assets/, and the new frontend deploy check cannot tell release-note text from a setting, so the owner chose on 15 December 2026 to reword the sentences rather than shorten the list or move the changelog out of the bundle.",
+            "/bump-release now says where entries are authored that an entry must name the tier, never its hostname, or the next deploy fails."
+          ]
+        },
+        {
+          "sha": "2d8c8d3",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The frontend reads its settings from config.js and gates start-up on them",
+          "details": [
+            "src/config.ts is now the frontend's one reader of window.__LDE_CONFIG__, the global config.js sets. getConfig() returns the backend, Keycloak (URL, realm, client id) and CPSV Editor settings, reading the global on every call. A setting that is missing, empty or not a string is an error naming it; there are no fallbacks. The global's name and the list of settings come from runtime-config.json, so the app, the generator and the deploy check cannot disagree.",
+            "main.tsx now starts the app through src/startApp.tsx, which checks the settings before anything else. If config.js did not load or a setting is missing, the page shows one sentence (\"The explorer is not configured: ...\") and does not start sign-in. Users on the acceptance and production tiers see no change; a developer whose .env.development.local still sets VITE_API_BASE_URL sees the message naming backendUrl. This ports the TTL editor's config and start-up gate (ttl-editor #312)."
+          ]
+        },
+        {
+          "sha": "592f3fe",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "config.js from the shared runtime-config generator",
+          "details": [
+            "The frontend build and dev server now produce a /config.js that sets window.__LDE_CONFIG__, and index.html loads it before the bundle. The app does not read it yet. The generator, packages/frontend/scripts/runtime-config.mjs, is a byte-identical copy of the TTL editor's, so both apps write and check their runtime settings the same way and a container can write config.js from its environment with the same command. LDE's runtime-config.json lists its settings: backend, Keycloak URL, realm (default ronl), client id (default linked-data-explorer) and CPSV Editor URL. Nothing changes for users on the acceptance or production tiers.",
+            "For developers: npm run dev serves config.js from .env.development, and a missing setting is logged in the terminal, with no silent default. A build without the settings fails. The copy must not be edited here: runtime-config.fingerprint.json holds its SHA-256 (line endings normalised) and npm test runs a check that fails when the copy and the fingerprint differ, so a change goes into both repositories."
+          ]
+        },
+        {
+          "sha": "36e4de5",
+          "author": "Steven Gort",
+          "type": "refactor",
+          "subject": "VITE_API_BASE_URL is renamed to VITE_BACKEND_URL",
+          "details": [
+            "The frontend's backend setting is now VITE_BACKEND_URL, the name the TTL editor uses for the same backend; in a container a compose file sets the shared backend once, as BACKEND_URL. Decided by the owner on 15 December 2026. A pure rename: values, fallbacks and behaviour are unchanged, the three .env files keep their values, and the Content-Security-Policy per tier is built the same.",
+            "For developers: a .env.development.local that sets VITE_API_BASE_URL must switch to VITE_BACKEND_URL. No alias reads the old name, and a stale VITE_API_BASE_URL makes Vite refuse to start (b92f5d1)."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.4",
       "status": "Released",
       "date": "15 dec 2026",
