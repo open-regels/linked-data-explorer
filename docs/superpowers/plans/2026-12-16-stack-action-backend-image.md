@@ -58,6 +58,8 @@
 - [ ] **Step 3: Checks.** Support checks; zizmor offline on `.github/`; `npm run check-supply-chain`; `npm run lint`; e2e typecheck and format; Prettier on changed files. Tick, stage.
 - [ ] **Step 4: Ask** to commit, push, open the pull request. Both `E2E` and `Stack action (backend)` green. Then, each with the owner's yes: the failure demo (a backend setting that refuses start-up, showing the fast failure and the log) with its revert, and the final review.
 
+**Found by the failure demo (16 December 2026):** the fast failure printed no container log, so the backend's own error showed nowhere (`backend-log` is empty when the outputs step is skipped). Step 1's "on failure `docker logs --tail 200 lde-backend`" was missed; fixed in `wait-for.sh`, which now prints the container's log on an early exit as on a timeout, with a test in `wait-for.test.ts`.
+
 ### Task 4: the TTL editor moves its pin
 
 **Files (ttl-editor):** both deploy workflows; `SECURITY-PIPELINE.md` (register row and the stack-journeys section).

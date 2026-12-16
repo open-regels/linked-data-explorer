@@ -54,7 +54,10 @@ test('a watched process that has exited fails the wait at once', async () => {
 function withFakeDocker(running: 'true' | 'false', args: string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'fake-docker-'));
   const fake = join(dir, 'docker');
-  writeFileSync(fake, '#!/usr/bin/env bash\necho "$FAKE_RUNNING"\n');
+  writeFileSync(
+    fake,
+    '#!/usr/bin/env bash\nif [ "$1" = logs ]; then echo "backend: PUBLIC_URL is not a valid URL"; else echo "$FAKE_RUNNING"; fi\n'
+  );
   chmodSync(fake, 0o755);
   const started = Date.now();
   const r = spawnSync(
@@ -83,4 +86,11 @@ test('a watched container that is running still waits for its check, within the 
   const r = withFakeDocker('true', ['The LDE backend', '3', '-', 'false']);
   assert.equal(r.status, 1);
   assert.match(r.out, /did not become ready within 3 s/);
+});
+
+test('a watched container that has stopped prints its log, so the cause shows', () => {
+  const r = withFakeDocker('false', ['The LDE backend', '60', 'lde-backend', 'false']);
+  assert.equal(r.status, 1);
+  assert.match(r.out, /The LDE backend exited before it became ready/);
+  assert.match(r.out, /backend: PUBLIC_URL is not a valid URL/);
 });
