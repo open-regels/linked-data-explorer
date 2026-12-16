@@ -180,7 +180,7 @@ services:
   # database it fails to start with authorization on.
   operaton:
     profiles: [own]
-    image: operaton/operaton:2.1.5@sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892
+    image: operaton/operaton:2.2.2@sha256:5e6fcf15868877232b93a6313cc39c59f499f47c10b774d62c721e6acbe38b32
     restart: unless-stopped
     environment:
       TZ: Europe/Amsterdam
