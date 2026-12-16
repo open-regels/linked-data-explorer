@@ -263,7 +263,16 @@ ORDER BY ?basedOnIdentifier ?providerName
         return unresolved;
       }
 
-      const [, account, dataset] = match;
+      let account: string;
+      let dataset: string;
+      try {
+        // The path segments are still URL-encoded; assetsListUrl encodes them once.
+        account = decodeURIComponent(match[1]);
+        dataset = decodeURIComponent(match[2]);
+      } catch {
+        logger.debug('Malformed escape in endpoint', { endpoint });
+        return unresolved;
+      }
 
       // Fetch assets from TriplyDB
       // On the configured instance, never the host of the logo URL or endpoint.

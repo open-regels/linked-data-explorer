@@ -25,11 +25,15 @@ E2E jobs build on this ([#423](https://github.com/open-regels/linked-data-explor
 npm run build -w @linked-data-explorer/backend
 
 # Not ACC or PROD, so no Operaton or Keycloak credentials are required,
-# and lde-e2e stays in the default AUTH_CLIENTS.
+# and lde-e2e stays in the default AUTH_CLIENTS. The TriplyDB is made up and
+# nothing reaches it, so the read target answers.
 DEPLOYMENT_ENV=dev \
 HOST=127.0.0.1 PORT=3001 \
 OPERATON_BASE_URL=http://localhost:8081/engine-rest \
 TRIPLYDB_ENDPOINT=https://triplydb.invalid/sparql \
+TRIPLYDB_BASE_URL=https://api.triplydb.invalid \
+TRIPLYDB_ACCOUNT=e2e-account \
+TRIPLYDB_ALLOWED_HOSTS=api.triplydb.invalid \
 TEST_DEPLOY_ENABLED=true \
 CORS_ORIGIN=http://localhost:3000 \
 npm start -w @linked-data-explorer/backend

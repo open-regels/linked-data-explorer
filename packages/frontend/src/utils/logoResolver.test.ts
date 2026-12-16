@@ -71,6 +71,31 @@ describe('resolveLogo', () => {
     expect(result).toBe('https://resolved.example.com/logo.png');
   });
 
+  test('sends an escaped account and dataset encoded once', async () => {
+    mockFetchAssets([]);
+
+    await resolveLogo(
+      './assets/logo.png',
+      'https://api.example.org/datasets/a%20b/d/services/d/sparql'
+    );
+
+    const url = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(url).toContain('account=a+b');
+    expect(new URL(url, 'http://x').searchParams.get('account')).toBe('a b');
+  });
+
+  test('a malformed escape in the endpoint means no request and no throw', async () => {
+    global.fetch = vi.fn();
+
+    expect(
+      await resolveLogo(
+        './assets/logo.png',
+        'https://api.example.org/datasets/%E0%A4%A/d/services/d/sparql'
+      )
+    ).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   test('returns null when no asset matches the filename', async () => {
     mockFetchAssets([
       { id: 'a1', name: 'other.png', url: 'https://resolved.example.com/other.png' },

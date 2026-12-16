@@ -50,6 +50,26 @@ describe('fetchAssets', () => {
     expect(called).toBe(false);
   });
 
+  test('sends an escaped account encoded once; a malformed escape sends nothing', async () => {
+    let account: string | null = null;
+    let calls = 0;
+    server.use(
+      http.get('*/v1/triplydb/assets', ({ request }) => {
+        calls += 1;
+        account = new URL(request.url).searchParams.get('account');
+        return HttpResponse.json({ success: true, assets: [] });
+      })
+    );
+    await fetchAssets('https://api.example.org/datasets/a%20b/ds-escaped/services/s/sparql');
+    expect(account).toBe('a b');
+    expect(calls).toBe(1);
+
+    expect(
+      await fetchAssets('https://api.example.org/datasets/%E0%A4%A/d/services/s/sparql')
+    ).toEqual([]);
+    expect(calls).toBe(1);
+  });
+
   test('returns [] on a non-ok response', async () => {
     server.use(
       http.get(

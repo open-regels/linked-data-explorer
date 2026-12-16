@@ -166,6 +166,47 @@ describe('getAllVendorServices', () => {
       expect(result.provider.logoUrl).toBe('https://api.open-regels.triply.cc/.../logo.png/v2');
     });
 
+    test('encodes an escaped account and dataset once, not twice', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      mockAxiosGet.mockResolvedValue({ data: [] });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: {
+          bindings: [
+            binding({
+              providerLogo: { value: 'https://triply.example.org/acc/mydataset/assets/logo.png' },
+            }),
+          ],
+        },
+      });
+
+      await vendorService.getAllVendorServices(
+        'https://api.example.org/datasets/a%20b/d/services/d/sparql'
+      );
+
+      expect(mockAxiosGet).toHaveBeenCalledTimes(1);
+      expect(mockAxiosGet.mock.calls[0][0]).toContain('/datasets/a%20b/d/');
+    });
+
+    test('a malformed escape in the endpoint means no lookup and no throw', async () => {
+      Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
+      mockExecuteSparqlQuery.mockResolvedValue({
+        results: {
+          bindings: [
+            binding({
+              providerLogo: { value: 'https://triply.example.org/acc/mydataset/assets/logo.png' },
+            }),
+          ],
+        },
+      });
+
+      await expect(
+        vendorService.getAllVendorServices(
+          'https://api.example.org/datasets/%E0%A4%A/d/services/d/sparql'
+        )
+      ).resolves.toBeDefined();
+      expect(mockAxiosGet).not.toHaveBeenCalled();
+    });
+
     test('looks up assets on the configured base URL, for any host', async () => {
       Object.assign(config.triplydb, { baseUrl: 'https://triply.example.org' });
       mockAxiosGet.mockResolvedValue({

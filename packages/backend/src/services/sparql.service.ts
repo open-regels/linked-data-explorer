@@ -1093,7 +1093,16 @@ SELECT ?service ?serviceTitle ?required ?requiredTitle WHERE {
         return undefined;
       }
 
-      const [, account, dataset] = match;
+      let account: string;
+      let dataset: string;
+      try {
+        // The path segments are still URL-encoded; assetsListUrl encodes them once.
+        account = decodeURIComponent(match[1]);
+        dataset = decodeURIComponent(match[2]);
+      } catch {
+        logger.debug('Malformed escape in endpoint', { endpoint });
+        return undefined;
+      }
 
       // Clean filename (remove path if present)
       const filename = logoFilename.split('/').pop();

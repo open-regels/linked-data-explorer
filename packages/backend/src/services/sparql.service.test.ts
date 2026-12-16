@@ -469,6 +469,27 @@ describe('logo resolution', () => {
     });
   });
 
+  test('encodes an escaped account and dataset once, not twice', async () => {
+    respondWith({ main: [rowWithLogo()] });
+    mockGet.mockResolvedValue({ data: [] });
+
+    await service().getAllDmns('https://x.example/datasets/a%20b/d/services/d/sparql');
+
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet.mock.calls[0][0]).toContain('/datasets/a%20b/d/');
+  });
+
+  test('a malformed escape in the endpoint means no lookup and no logo', async () => {
+    respondWith({ main: [rowWithLogo()] });
+
+    const [dmn] = await service().getAllDmns(
+      'https://x.example/datasets/%E0%A4%A/d/services/d/sparql'
+    );
+
+    expect(mockGet).not.toHaveBeenCalled();
+    expect(dmn.logoUrl).toBeUndefined();
+  });
+
   test('a refused base URL (http) means no lookup and no logo', async () => {
     const saved = configMock.triplydb.baseUrl;
     configMock.triplydb.baseUrl = 'http://triply.example.org';

@@ -31,7 +31,13 @@ function cacheKey(account: string, dataset: string): string {
  */
 function parseEndpoint(endpoint: string): { account: string; dataset: string } | null {
   const match = endpoint.match(/datasets\/([^/]+)\/([^/]+)/);
-  return match ? { account: match[1], dataset: match[2] } : null;
+  if (!match) return null;
+  try {
+    // The path segments are still URL-encoded; the request encodes them once.
+    return { account: decodeURIComponent(match[1]), dataset: decodeURIComponent(match[2]) };
+  } catch {
+    return null;
+  }
 }
 
 /**

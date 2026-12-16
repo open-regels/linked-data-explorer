@@ -50,9 +50,10 @@ function parseEndpoint(endpoint: string): { account: string; dataset: string } |
   try {
     const match = endpoint.match(/datasets\/([^/]+)\/([^/]+)/);
     if (match) {
+      // The path segments are still URL-encoded; the request encodes them once.
       return {
-        account: match[1],
-        dataset: match[2],
+        account: decodeURIComponent(match[1]),
+        dataset: decodeURIComponent(match[2]),
       };
     }
     return null;
