@@ -94,7 +94,7 @@ jobs:
           persist-credentials: false
           lfs: false
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc, the one place this repository states its Node
           # version; the backend workflows read the same file. Until #119 this
@@ -133,6 +133,10 @@ jobs:
         # one source, and a build id that silently fails to resolve is worse
         # than none.
         #
+        # The backend, Keycloak and CPSV editor URLs reach dist/config.js, not the
+        # bundle (see the Shipped configuration step below); only the build ID is
+        # inlined, because it describes the build, not the environment.
+        #
         # Absent (local builds, forks), src/utils/buildInfo.ts renders
         # 'local build'. On a pull request github.sha is the merge commit
         # GitHub synthesises, so a preview's SHA matches no commit in the
@@ -143,6 +147,22 @@ jobs:
         run: |
           npm run build:acc
           test -f dist/index.html || { echo "::error::dist/index.html not found after build"; exit 1; }
+      # What this job is about to ship, checked before anything is deployed:
+      # dist/config.js must name this tier's backend, Keycloak and CPSV editor,
+      # and no hostname may be inlined in the bundle. A config.js built from
+      # the wrong .env.* (PROD values in ACC), or a hostname that crept back into
+      # src/, fails here, and the deploy below never runs. The URLs are
+      # literals, not ${{ }}: they are constants, and a template expression
+      # in run is injection surface.
+      - name: Shipped configuration
+        working-directory: packages/frontend
+        run: >-
+          node scripts/runtime-config.mjs --check-dist dist
+          --app runtime-config.json
+          --expect backendUrl=https://acc.backend.linkeddata.open-regels.nl
+          --expect keycloakUrl=https://acc.keycloak.open-regels.nl
+          --expect cpsvEditorUrl=https://acc.cpsv-editor.open-regels.nl
+          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl
       - name: Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1

@@ -93,15 +93,15 @@ describe('buildCspConfig', () => {
   });
 
   test('throws on a missing API base URL', () => {
-    expect(() => buildCspConfig('')).toThrow(/VITE_API_BASE_URL/);
+    expect(() => buildCspConfig('')).toThrow(/VITE_BACKEND_URL/);
   });
 
   test('throws on an API base URL that is not a valid absolute URL', () => {
-    expect(() => buildCspConfig('not-a-url')).toThrow(/VITE_API_BASE_URL/);
+    expect(() => buildCspConfig('not-a-url')).toThrow(/VITE_BACKEND_URL/);
   });
 
   test('throws on a relative-looking API base URL', () => {
-    expect(() => buildCspConfig('/api')).toThrow(/VITE_API_BASE_URL/);
+    expect(() => buildCspConfig('/api')).toThrow(/VITE_BACKEND_URL/);
   });
 });
 
@@ -155,7 +155,7 @@ describe('cspPlugin', () => {
 
       plugin.configResolved({ root, build: { outDir } });
 
-      expect(() => plugin.closeBundle()).toThrow(/VITE_API_BASE_URL/);
+      expect(() => plugin.closeBundle()).toThrow(/VITE_BACKEND_URL/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

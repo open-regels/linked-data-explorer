@@ -9,6 +9,7 @@ import {
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import React, { useEffect, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { initializeDefaultTestCases } from '../../services/defaultTestCases';
 import { ChainExecutionResult, DmnModel, DmnVariable, EnhancedChainLink } from '../../types';
 import { ChainPreset, ChainValidation, VariableMatch } from '../../types/chainBuilder.types';
@@ -26,7 +27,7 @@ import SemanticView from './SemanticView';
  * - Middle: Chain composer (drop zone)
  * - Right: Configuration and execution
  */
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 interface ChainBuilderProps {
   endpoint: string; // TriplyDB SPARQL endpoint URL
@@ -78,7 +79,7 @@ const ChainBuilder: React.FC<ChainBuilderProps> = ({ endpoint }) => {
    */
   const loadSemanticLinks = async () => {
     try {
-      const url = `${API_BASE_URL}/api/dmns/enhanced-chain-links?endpoint=${encodeURIComponent(endpoint)}`;
+      const url = `${apiBase()}/api/dmns/enhanced-chain-links?endpoint=${encodeURIComponent(endpoint)}`;
       const response = await fetch(url);
       const data = await response.json();
 
@@ -106,7 +107,7 @@ const ChainBuilder: React.FC<ChainBuilderProps> = ({ endpoint }) => {
     setIsLoadingDmns(true);
     try {
       // Build URL with endpoint parameter
-      const url = `${API_BASE_URL}/api/dmns?endpoint=${encodeURIComponent(endpoint)}`;
+      const url = `${apiBase()}/api/dmns?endpoint=${encodeURIComponent(endpoint)}`;
 
       const response = await fetch(url);
       const data = await response.json();
@@ -146,7 +147,7 @@ const ChainBuilder: React.FC<ChainBuilderProps> = ({ endpoint }) => {
       console.log('[Execute] drdEntryPointId:', drdEntryPointId);
       console.log('[Execute] Chain:', selectedChain);
 
-      const response = await fetch(`${API_BASE_URL}/api/chains/execute`, {
+      const response = await fetch(`${apiBase()}/api/chains/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -503,7 +504,7 @@ const ChainBuilder: React.FC<ChainBuilderProps> = ({ endpoint }) => {
       </div>
 
       {activeTab === 'semantic' ? (
-        <SemanticView endpoint={endpoint} apiBaseUrl={API_BASE_URL} />
+        <SemanticView endpoint={endpoint} apiBaseUrl={apiBase()} />
       ) : (
         <DndContext
           key={selectedChain.length}

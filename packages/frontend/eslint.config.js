@@ -85,6 +85,15 @@ export default tseslint.config(
     },
   },
 
+  // Node scripts (scripts/*.mjs), including ttl-editor's shared runtime-config.mjs,
+  // a byte copy that uses these Node globals.
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { URL: 'readonly', console: 'readonly', process: 'readonly' },
+    },
+  },
+
   // Prettier integration (must be last to override other configs)
   prettierConfig
 );

@@ -31,7 +31,7 @@ two together.
 | Action                         | Pinned at                                  | Version          |
 | ------------------------------ | ------------------------------------------ | ---------------- |
 | `actions/checkout`             | `3d3c42e5aac5ba805825da76410c181273ba90b1` | v7.0.1           |
-| `actions/setup-node`           | `949feb2413d6458794dcd2491c4babbbce0c15c1` | v7.1.0           |
+| `actions/setup-node`           | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | v7.2.0           |
 | `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2           |
 | `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1` | v1 (branch head) |
 | `azure/webapps-deploy`         | `02a81bead70021f5284939794bcec79c271ab383` | v3.0.8           |

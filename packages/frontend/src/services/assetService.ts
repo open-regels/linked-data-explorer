@@ -8,9 +8,10 @@
  * Assets are referenced by URL only — no binary data is stored in localStorage.
  */
 
+import { getConfig } from '../config';
 import { DocumentAsset } from '../types/document.types';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 interface CacheEntry {
   assets: DocumentAsset[];
@@ -26,11 +27,17 @@ function cacheKey(account: string, dataset: string): string {
 
 /**
  * Parse account and dataset from a TriplyDB SPARQL endpoint URL.
- * Example: https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql
+ * Example: <base>/datasets/<account>/facts/services/facts/sparql
  */
 function parseEndpoint(endpoint: string): { account: string; dataset: string } | null {
   const match = endpoint.match(/datasets\/([^/]+)\/([^/]+)/);
-  return match ? { account: match[1], dataset: match[2] } : null;
+  if (!match) return null;
+  try {
+    // The path segments are still URL-encoded; the request encodes them once.
+    return { account: decodeURIComponent(match[1]), dataset: decodeURIComponent(match[2]) };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -57,7 +64,7 @@ export async function fetchAssets(
 
   try {
     const params = new URLSearchParams({ account: parsed.account, dataset: parsed.dataset });
-    const response = await fetch(`${API_BASE_URL}/v1/triplydb/assets?${params.toString()}`);
+    const response = await fetch(`${apiBase()}/v1/triplydb/assets?${params.toString()}`);
 
     if (!response.ok) {
       console.warn('[assetService] Failed to fetch assets:', response.statusText);
@@ -86,7 +93,7 @@ export async function fetchVariableHints(
 ): Promise<Array<{ name: string; type: string }>> {
   try {
     const response = await fetch(
-      `${API_BASE_URL}/v1/process/${encodeURIComponent(processKey)}/variable-hints`
+      `${apiBase()}/v1/process/${encodeURIComponent(processKey)}/variable-hints`
     );
     if (!response.ok) return [];
     const data = (await response.json()) as {

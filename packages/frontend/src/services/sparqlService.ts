@@ -1,3 +1,4 @@
+import { getConfig } from '../config';
 import { SparqlResponse } from '../types';
 import { getProblemDetail } from '../utils/problem';
 
@@ -26,8 +27,7 @@ export const executeSparqlQuery = async (
   endpoint: string,
   query: string
 ): Promise<SparqlResponse> => {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
-  const response = await fetch(`${apiBaseUrl}/v1/triplydb/query`, {
+  const response = await fetch(`${getConfig().backendUrl}/v1/triplydb/query`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

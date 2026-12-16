@@ -2,7 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
+import { provideConfigWithoutDom } from '../test/runtimeConfig';
 import { fetchAssets, fetchVariableHints } from './assetService';
+
+// The module reads the backend URL from the settings on every call.
+provideConfigWithoutDom();
 
 const server = setupServer();
 
@@ -44,6 +48,26 @@ describe('fetchAssets', () => {
     );
     expect(await fetchAssets('not-a-valid-endpoint')).toEqual([]);
     expect(called).toBe(false);
+  });
+
+  test('sends an escaped account encoded once; a malformed escape sends nothing', async () => {
+    let account: string | null = null;
+    let calls = 0;
+    server.use(
+      http.get('*/v1/triplydb/assets', ({ request }) => {
+        calls += 1;
+        account = new URL(request.url).searchParams.get('account');
+        return HttpResponse.json({ success: true, assets: [] });
+      })
+    );
+    await fetchAssets('https://api.example.org/datasets/a%20b/ds-escaped/services/s/sparql');
+    expect(account).toBe('a b');
+    expect(calls).toBe(1);
+
+    expect(
+      await fetchAssets('https://api.example.org/datasets/%E0%A4%A/d/services/s/sparql')
+    ).toEqual([]);
+    expect(calls).toBe(1);
   });
 
   test('returns [] on a non-ok response', async () => {

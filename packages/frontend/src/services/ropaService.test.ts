@@ -21,8 +21,12 @@ vi.mock('./auth', () => ({
   signOut: vi.fn(),
 }));
 
+import { provideConfigWithoutDom } from '../test/runtimeConfig';
 import { RopaRecord } from '../types/ropa.types';
 import { RopaService } from './ropaService';
+
+// The module reads the backend URL from the settings on every call.
+provideConfigWithoutDom();
 
 const server = setupServer();
 

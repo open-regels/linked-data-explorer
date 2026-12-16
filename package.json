@@ -1,6 +1,6 @@
 {
   "name": "linked-data-explorer-monorepo",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "private": true,
   "description": "Monorepo for Linked Data Explorer - RONL DMN Orchestration Platform",
   "workspaces": [
@@ -11,6 +11,7 @@
     "dev:backend": "npm run deps:check && npm run dev --workspace=@linked-data-explorer/backend",
     "dev:full": "npm run deps:check && concurrently \"npm run dev --workspace=@linked-data-explorer/frontend\" \"npm run dev --workspace=@linked-data-explorer/backend\"",
     "deps:check": "bash scripts/check-deps.sh",
+    "deps:lockfile": "node scripts/check-lockfile-complete.mjs",
     "audit:signatures": "bash scripts/audit-signatures.sh",
     "build": "npm run build --workspace=@linked-data-explorer/frontend",
     "preview": "npm run preview --workspace=@linked-data-explorer/frontend",
@@ -23,7 +24,7 @@
     "check-supply-chain": "node scripts/check-supply-chain.mjs",
     "sbom": "node scripts/write-sbom.mjs",
     "sbom:check": "node scripts/write-sbom.mjs --check",
-    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs && node scripts/wait-for-fixtures.test.mjs",
+    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs && node scripts/wait-for-fixtures.test.mjs && node scripts/check-lockfile-complete.test.mjs",
     "check-mirror": "bash scripts/check-mirror.sh",
     "check-rip-bpmn": "node scripts/check-rip-bpmn-copies.mjs",
     "e2e:deploy-fixtures": "node scripts/deploy-e2e-fixtures.mjs",
@@ -67,7 +68,7 @@
     "libxmljs2": {
       "node-gyp": {
         ".": "^13.0.2",
-        "tar": "^8.0.2"
+        "tar": "^8.0.5"
       }
     },
     "minimatch@^10.0.0": "^11.0.8"

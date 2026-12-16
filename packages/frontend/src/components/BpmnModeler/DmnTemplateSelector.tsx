@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { getUserTemplates } from '../../services/userTemplateStorage';
 import { DmnModel } from '../../types';
 import ServiceLinks from '../ServiceLinks/ServiceLinks';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+const apiBase = () => getConfig().backendUrl;
 
 interface DmnTemplateSelectorProps {
   endpoint: string;
@@ -44,8 +45,8 @@ const DmnTemplateSelector: React.FC<DmnTemplateSelectorProps> = ({
     try {
       // Load regular DMNs from API
       const url = endpoint
-        ? `${API_BASE_URL}/v1/dmns?endpoint=${encodeURIComponent(endpoint)}`
-        : `${API_BASE_URL}/v1/dmns`;
+        ? `${apiBase()}/v1/dmns?endpoint=${encodeURIComponent(endpoint)}`
+        : `${apiBase()}/v1/dmns`;
       const response = await fetch(url);
       const data = await response.json();
 

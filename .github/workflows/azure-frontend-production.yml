@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
           lfs: false
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc; see azure-frontend-acc.yml. This pin now decides
           # the Node that builds what production serves.
@@ -80,6 +80,8 @@ jobs:
       # the build the tests ran against. See azure-frontend-acc.yml and #119.
       - name: Build frontend for production
         working-directory: packages/frontend
+        # The URLs reach dist/config.js, not the bundle; only the build ID is
+        # inlined. See the Shipped configuration step below.
         # See azure-frontend-acc.yml for why these are injected rather than
         # derived from git. On a promotion -- called from a push to main --
         # github.sha is the real commit being promoted. On the preview build
@@ -92,6 +94,22 @@ jobs:
         run: |
           npm run build:prod
           test -f dist/index.html || { echo "::error::dist/index.html not found after build"; exit 1; }
+      # What this job is about to ship, checked before anything is deployed:
+      # dist/config.js must name this tier's backend, Keycloak and CPSV editor,
+      # and no hostname may be inlined in the bundle. A config.js built from
+      # the wrong .env.* (ACC values in PROD), or a hostname that crept back into
+      # src/, fails here, and the deploy below never runs. The URLs are
+      # literals, not ${{ }}: they are constants, and a template expression
+      # in run is injection surface.
+      - name: Shipped configuration
+        working-directory: packages/frontend
+        run: >-
+          node scripts/runtime-config.mjs --check-dist dist
+          --app runtime-config.json
+          --expect backendUrl=https://backend.linkeddata.open-regels.nl
+          --expect keycloakUrl=https://keycloak.open-regels.nl
+          --expect cpsvEditorUrl=https://cpsv-editor.open-regels.nl
+          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl
       - name: Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1

@@ -1,5 +1,8 @@
 /**
- * Sign-in with Keycloak realm `ronl`, the same login as ronl-business-api (#163).
+ * Sign-in with Keycloak, the same login as ronl-business-api (#163). The
+ * Keycloak URL, the realm and the client are settings (keycloakUrl,
+ * keycloakRealm, keycloakClientId in config.js), defaulting to realm `ronl` and
+ * client `linked-data-explorer`.
  *
  * Signing in is optional: the app works signed out, except for the actions
  * that change shared state, which the backend only accepts from a user with
@@ -24,6 +27,8 @@
  * so the session survives a reload.
  */
 import Keycloak from 'keycloak-js';
+
+import { getConfig } from '../config';
 
 export type SignInRoute = 'flevoland' | 'medewerker';
 
@@ -51,16 +56,21 @@ const POPUP_POLL_MS = 500;
 const LATE_REPORT_MS = 1000;
 
 function createKeycloak(): Keycloak {
-  return new Keycloak({
-    url: import.meta.env.VITE_KEYCLOAK_URL,
-    realm: 'ronl',
-    clientId: 'linked-data-explorer',
-  });
+  const { keycloakUrl, keycloakRealm, keycloakClientId } = getConfig();
+  return new Keycloak({ url: keycloakUrl, realm: keycloakRealm, clientId: keycloakClientId });
 }
 
+// Created on first use, not at import: reading the settings at import would
+// throw before startApp could show that the explorer is not configured.
 // Replaced by a fresh instance after a popup sign-in: keycloak-js initialises
 // an instance only once, and the session check needs a new init.
-let keycloak = createKeycloak();
+let keycloak: Keycloak | null = null;
+
+function getKeycloak(): Keycloak {
+  if (!keycloak) keycloak = createKeycloak();
+  return keycloak;
+}
+
 let channel: BroadcastChannel | null = null;
 // Set while this tab waits for its own popup, so its report finishes that wait
 // instead of starting a second session check.
@@ -95,9 +105,10 @@ function writeFlag(on: boolean): void {
   }
 }
 
-function stateFromToken(): AuthState {
-  if (!keycloak.authenticated) return { ready: true, signedIn: false, isAuthor: false };
-  const token = (keycloak.tokenParsed ?? {}) as {
+/** The state `instance`, the one just initialised, now gives. */
+function stateFromToken(instance: Keycloak): AuthState {
+  if (!instance.authenticated) return { ready: true, signedIn: false, isAuthor: false };
+  const token = (instance.tokenParsed ?? {}) as {
     name?: string;
     preferred_username?: string;
     realm_access?: { roles?: string[] };
@@ -138,7 +149,7 @@ async function initInstance(instance: Keycloak, checkSso: boolean): Promise<void
   }
   keycloak = instance;
   writeFlag(Boolean(instance.authenticated));
-  setState(stateFromToken());
+  setState(stateFromToken(instance));
 }
 
 /** Picks up the session Keycloak now has (or no longer has), without a reload. */
@@ -178,7 +189,7 @@ function waitForPopup(popup: Window): Promise<void> {
 export function initAuth(): Promise<void> {
   if (!initPromise) {
     listen();
-    initPromise = initInstance(keycloak, readFlag());
+    initPromise = initInstance(getKeycloak(), readFlag());
   }
   return initPromise;
 }
@@ -190,14 +201,15 @@ export function initAuth(): Promise<void> {
  */
 export async function signIn(route: SignInRoute): Promise<void> {
   const hint = route === 'flevoland' ? { idpHint: FLEVOLAND_IDP } : { loginHint: MEDEWERKER_HINT };
+  const instance = getKeycloak();
   const popup = window.open(
-    keycloak.createLoginUrl({ redirectUri: appUrl('/auth-callback.html'), ...hint }),
+    instance.createLoginUrl({ redirectUri: appUrl('/auth-callback.html'), ...hint }),
     POPUP_NAME,
     popupFeatures()
   );
   if (!popup) {
     writeFlag(true);
-    await keycloak.login({ redirectUri: window.location.href, ...hint });
+    await instance.login({ redirectUri: window.location.href, ...hint });
     return;
   }
   await waitForPopup(popup);
@@ -207,16 +219,17 @@ export async function signIn(route: SignInRoute): Promise<void> {
 /** Ends the Keycloak session in a popup; this page is signed out at once. */
 export async function signOut(): Promise<void> {
   writeFlag(false);
+  const instance = getKeycloak();
   const popup = window.open(
-    keycloak.createLogoutUrl({ redirectUri: appUrl('/auth-callback.html') }),
+    instance.createLogoutUrl({ redirectUri: appUrl('/auth-callback.html') }),
     POPUP_NAME,
     popupFeatures()
   );
   if (!popup) {
-    await keycloak.logout({ redirectUri: window.location.origin });
+    await instance.logout({ redirectUri: window.location.origin });
     return;
   }
-  keycloak.clearToken();
+  instance.clearToken();
   setState({ ready: true, signedIn: false, isAuthor: false });
 }
 
@@ -238,7 +251,9 @@ export function subscribe(fn: () => void): () => void {
  * answers 401, shown as "Sign in to …").
  */
 export async function authHeaders(): Promise<Record<string, string>> {
-  if (!keycloak.authenticated) return {};
+  // No instance yet means nobody signed in: no need to create one (and read the
+  // settings) just to say so.
+  if (!keycloak?.authenticated) return {};
   try {
     await keycloak.updateToken(30);
   } catch {

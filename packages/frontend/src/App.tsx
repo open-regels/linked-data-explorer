@@ -35,15 +35,17 @@ import GraphView from './components/GraphView';
 import ResultsTable from './components/ResultsTable';
 import RopaEditor from './components/RopaEditor/RopaEditor';
 import ShaclValidator from './components/ShaclValidator';
+import { getConfig } from './config';
 import { useLockedAction } from './hooks/useAuth';
+import { getReadTarget, NO_READ_TARGET_NOTICE } from './readTarget';
 import { authHeaders } from './services/auth';
 import { executeSparqlQuery } from './services/sparqlService';
 import { SparqlResponse, ViewMode } from './types';
 import { authProblemMessage } from './utils/authProblem';
 import {
   ALL_QUERIES,
-  DEFAULT_SELECTED_ENDPOINT,
-  PRESET_ENDPOINTS,
+  defaultSelectedEndpoint,
+  presetEndpoints,
   SAMPLE_QUERIES,
 } from './utils/constants';
 import { parseDsoDeepLink } from './utils/dsoDeepLink';
@@ -64,8 +66,10 @@ const App: React.FC = () => {
     return ViewMode.QUERY;
   });
 
-  const [savedEndpoints, setSavedEndpoints] = useState(PRESET_ENDPOINTS);
-  const [endpoint, setEndpoint] = useState(DEFAULT_SELECTED_ENDPOINT);
+  const [savedEndpoints, setSavedEndpoints] = useState(() =>
+    presetEndpoints(import.meta.env.DEV, getReadTarget())
+  );
+  const [endpoint, setEndpoint] = useState(() => defaultSelectedEndpoint(getReadTarget()));
   const [query, setQuery] = useState(SAMPLE_QUERIES[0].sparql);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshLock = useLockedAction('refresh the cache');
@@ -80,7 +84,7 @@ const App: React.FC = () => {
   const [newEndpointUrl, setNewEndpointUrl] = useState('');
   const [selectedLibraryQuery, setSelectedLibraryQuery] = useState<string | null>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+  const API_BASE_URL = getConfig().backendUrl;
 
   // By now DsoExplorer has been mounted with the link. Drop it, so that neither a
   // reload nor coming back to the DSO Explorer applies it again.
@@ -163,8 +167,9 @@ const App: React.FC = () => {
 
   const handleResetDefaults = () => {
     if (confirm('Reset endpoints to default system presets?')) {
-      setSavedEndpoints(PRESET_ENDPOINTS);
-      setEndpoint(DEFAULT_SELECTED_ENDPOINT);
+      const target = getReadTarget();
+      setSavedEndpoints(presetEndpoints(import.meta.env.DEV, target));
+      setEndpoint(defaultSelectedEndpoint(target));
     }
   };
 
@@ -414,6 +419,7 @@ const App: React.FC = () => {
                     value={endpoint}
                     onChange={(e) => setEndpoint(e.target.value)}
                     placeholder="Select or type endpoint URL"
+                    title={getReadTarget() ? undefined : NO_READ_TARGET_NOTICE}
                     className="bg-transparent text-sm text-slate-700 focus:outline-none w-80 font-mono truncate"
                   />
                   <datalist id="endpoint-options">
@@ -630,6 +636,11 @@ const App: React.FC = () => {
                     </button>
                   </div>
 
+                  {!getReadTarget() && (
+                    <p role="note" className="text-xs text-amber-700 mb-2">
+                      {NO_READ_TARGET_NOTICE}
+                    </p>
+                  )}
                   <div className="space-y-2 mb-3 max-h-[300px] overflow-y-auto pr-1">
                     {savedEndpoints.map((ep, idx) => (
                       <div

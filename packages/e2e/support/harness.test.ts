@@ -17,7 +17,7 @@ test('the backend trusts the same Keycloak the app signs in at', () => {
 test('the app and the backend are on localhost', () => {
   assert.equal(config.use?.baseURL, 'http://localhost:4173');
   assert.equal(BACKEND_ENV.CORS_ORIGIN, 'http://localhost:4173');
-  assert.equal(FRONTEND_ENV.VITE_API_BASE_URL, 'http://localhost:3101');
+  assert.equal(FRONTEND_ENV.VITE_BACKEND_URL, 'http://localhost:3101');
 });
 
 test('the backend stores its assets in the run database', () => {

@@ -1,4 +1,5 @@
 /* eslint-disable no-console */
+import { getReadTarget } from '../readTarget';
 import { TestCase } from '../types/testCase.types';
 import { getTestCasesForChain, saveTestCase } from './testCaseStorage';
 
@@ -7,8 +8,7 @@ import { getTestCasesForChain, saveTestCase } from './testCaseStorage';
  * Pre-populated to help users understand the test case feature
  */
 
-const DEFAULT_ENDPOINT =
-  'https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql';
+let loggedNoTarget = false;
 
 interface TemplateTestCases {
   templateId: string;
@@ -250,18 +250,28 @@ const TEMPLATE_TEST_CASES: TemplateTestCases[] = [
  *
  * @param endpoint - SPARQL endpoint URL
  */
-export function initializeDefaultTestCases(endpoint: string = DEFAULT_ENDPOINT): void {
+export function initializeDefaultTestCases(endpoint?: string): void {
+  const target = endpoint ?? getReadTarget()?.endpoints.facts;
+  if (!target) {
+    if (!loggedNoTarget) {
+      loggedNoTarget = true;
+      console.log(
+        '[TestCases] Not seeding the example test cases: no endpoint (and no read target)'
+      );
+    }
+    return;
+  }
   try {
     let seededCount = 0;
 
     TEMPLATE_TEST_CASES.forEach(({ templateId, dmnIds, testCases }) => {
       // Check if test cases already exist for this chain
-      const existingTestCases = getTestCasesForChain(endpoint, dmnIds);
+      const existingTestCases = getTestCasesForChain(target, dmnIds);
 
       // Only seed if no test cases exist
       if (existingTestCases.length === 0) {
         testCases.forEach((testCase) => {
-          saveTestCase(endpoint, dmnIds, testCase);
+          saveTestCase(target, dmnIds, testCase);
           seededCount++;
         });
 
@@ -288,10 +298,11 @@ export function initializeDefaultTestCases(endpoint: string = DEFAULT_ENDPOINT):
  */
 export function getTemplateTestCases(
   templateId: string,
-  endpoint: string = DEFAULT_ENDPOINT
+  endpoint: string | undefined = getReadTarget()?.endpoints.facts
 ): TestCase[] {
   const template = TEMPLATE_TEST_CASES.find((t) => t.templateId === templateId);
   if (!template) return [];
 
+  if (!endpoint) return [];
   return getTestCasesForChain(endpoint, template.dmnIds);
 }

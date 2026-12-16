@@ -26,6 +26,7 @@ jest.mock('../services/triplydb.service', () => ({
   uploadAsset: jest.fn(),
 }));
 import { logger } from '../utils/logger';
+import { config } from '../utils/config';
 
 import * as triplydbService from '../services/triplydb.service';
 import triplydbRoutes from './triplydb.routes';
@@ -662,6 +663,51 @@ describe('GET /v1/triplydb/assets', () => {
       size: 0,
       contentType: 'image/png',
     });
+  });
+
+  test.each([
+    ['an http base', 'http://api.open-regels.triply.cc'],
+    ['a host outside the allowlist', 'https://not-allowed.example'],
+  ])('%s: 503 without fetching, so no token is sent', async (_n, base) => {
+    const saved = config.triplydb.baseUrl;
+    Object.assign(config.triplydb, { baseUrl: base });
+    try {
+      const res = await request(makeApp())
+        .get('/v1/triplydb/assets')
+        .query({ account: 'org', dataset: 'facts' })
+        .set('Authorization', 'Bearer tok-1');
+
+      expect(res.status).toBe(503);
+      expect(res.body.title).toBe('TriplyDB not configured');
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      Object.assign(config.triplydb, { baseUrl: saved });
+    }
+  });
+
+  test('lists on the configured base URL and falls back on its UI host', async () => {
+    const saved = config.triplydb.baseUrl;
+    const hosts = config.outbound.triplydbAllowedHosts;
+    config.outbound.triplydbAllowedHosts = [...hosts, 'api.triply.example.org'];
+    Object.assign(config.triplydb, { baseUrl: 'https://api.triply.example.org' });
+    try {
+      mockFetch.mockResolvedValue(
+        assetResponse([{ identifier: 'a1', assetName: 'l.png', createdAt: 'x', versions: [] }])
+      );
+
+      const res = await request(makeApp())
+        .get('/v1/triplydb/assets')
+        .query({ account: 'org', dataset: 'facts' });
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://api.triply.example.org/datasets/org/facts/assets',
+        { headers: { Accept: 'application/json' } }
+      );
+      expect(res.body.assets[0].url).toBe('https://triply.example.org/org/facts/assets/a1');
+    } finally {
+      Object.assign(config.triplydb, { baseUrl: saved });
+      config.outbound.triplydbAllowedHosts = hosts;
+    }
   });
 
   test('requests the dataset assets endpoint without auth for a public dataset', async () => {

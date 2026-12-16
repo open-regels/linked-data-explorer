@@ -1,5 +1,5 @@
 import { Workflow } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { BpmnService, ProcessIdConflict } from '../../services/bpmnService';
 import { BpmnProcess } from '../../types';
@@ -94,7 +94,15 @@ type FooterDraft = {
 
 const BpmnModeler: React.FC<BpmnModelerProps> = ({ endpoint }) => {
   const [processes, setProcesses] = useState<BpmnProcess[]>(BpmnService.getProcesses());
-  const [activeProcessId, setActiveProcessId] = useState<string | null>(null);
+  const [activeProcessId, setActiveProcessIdState] = useState<string | null>(null);
+  // The mount-time seeding effect resolves long after the first render, so it
+  // cannot read activeProcessId from its closure (always null there). It reads
+  // this ref instead, which every selection change updates synchronously.
+  const activeProcessIdRef = useRef<string | null>(null);
+  const setActiveProcessId = useCallback((id: string | null) => {
+    activeProcessIdRef.current = id;
+    setActiveProcessIdState(id);
+  }, []);
   const [currentXml, setCurrentXml] = useState<string>(DEFAULT_BPMN_XML);
   const [draft, setDraft] = useState<FooterDraft>({});
   const [hasFooterChanges, setHasFooterChanges] = useState(false);
@@ -452,7 +460,9 @@ const BpmnModeler: React.FC<BpmnModelerProps> = ({ endpoint }) => {
       if (updated.length > 0) {
         const allProcesses = BpmnService.getProcesses();
         setProcesses(allProcesses);
-        if (!activeProcessId) {
+        // Only when nothing is selected now: a process the user created or
+        // opened while seeding ran must stay selected.
+        if (!activeProcessIdRef.current) {
           setActiveProcessId(updated[0].id);
           setCurrentXml(updated[0].xml);
         }

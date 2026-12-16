@@ -3,11 +3,13 @@ import path from 'path';
 import { loadEnv } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 import { cspPlugin } from './vite/cspPlugin';
+import { assertNoRenamedSettings } from './vite/renamedSettings';
 
 export default defineConfig(({ mode, command }) => {
   // Only meaningful for `vite build`: dev serves no staticwebapp.config.json,
-  // and `mode` there is always 'development' regardless of VITE_API_BASE_URL.
+  // and `mode` there is always 'development' regardless of VITE_BACKEND_URL.
   //
   // __dirname (this file's own directory, packages/frontend), not
   // process.cwd(): Vite's own envDir defaults to the config file's
@@ -18,6 +20,10 @@ export default defineConfig(({ mode, command }) => {
   // bundle can itself see this way are read -- exactly the ones this file
   // and cspPlugin.ts need.
   const env = loadEnv(mode, __dirname, 'VITE_');
+  // Every command, Vitest's included, checks the .env files its mode loads and
+  // the shell: a stale VITE_API_BASE_URL in .env.development.local stops
+  // `npm run dev` here.
+  assertNoRenamedSettings(env);
 
   return {
     server: {
@@ -26,7 +32,13 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
-      ...(command === 'build' ? [cspPlugin(env.VITE_API_BASE_URL, env.VITE_KEYCLOAK_URL)] : []),
+      // Serves /config.js in dev and emits it into dist/, from the VITE_ settings.
+      // Registered in every command, Vitest's included: it computes nothing until
+      // a request or a build, so the test mode needs no settings.
+      runtimeConfigPlugin({
+        descriptor: loadDescriptor(path.resolve(__dirname, 'runtime-config.json')),
+      }),
+      ...(command === 'build' ? [cspPlugin(env.VITE_BACKEND_URL, env.VITE_KEYCLOAK_URL)] : []),
     ],
     build: {
       chunkSizeWarningLimit: 1000,
@@ -41,7 +53,8 @@ export default defineConfig(({ mode, command }) => {
       environment: 'node',
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
-      exclude: [...configDefaults.exclude],
+      // scripts/*.test.mjs are self-contained node scripts, run by 'npm test' before Vitest.
+      exclude: [...configDefaults.exclude, 'scripts/**'],
       coverage: {
         provider: 'v8',
         include: ['src/**/*.{ts,tsx}'],

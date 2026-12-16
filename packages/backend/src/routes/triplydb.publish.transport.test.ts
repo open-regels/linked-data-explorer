@@ -65,18 +65,20 @@ function makeApp() {
   return app;
 }
 
-const saved = { ...config.triplydb.publish };
+const saved = { baseUrl: config.triplydb.baseUrl, account: config.triplydb.account };
+const savedPublish = { ...config.triplydb.publish };
 beforeEach(() => {
   mockRequest.mockReset();
   for (const fn of Object.values(log)) fn.mockClear();
-  Object.assign(config.triplydb.publish, {
+  Object.assign(config.triplydb, {
     baseUrl: 'https://api.open-regels.triply.cc',
     account: 'stevengort',
-    apiToken: TOKEN,
   });
+  Object.assign(config.triplydb.publish, { apiToken: TOKEN });
 });
 afterAll(() => {
-  Object.assign(config.triplydb.publish, saved);
+  Object.assign(config.triplydb, saved);
+  Object.assign(config.triplydb.publish, savedPublish);
 });
 
 describe('a real AxiosError through the service and the route', () => {

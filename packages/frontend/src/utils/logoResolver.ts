@@ -7,6 +7,9 @@
  * Handles caching and error gracefully.
  */
 
+import { getConfig } from '../config';
+import { getReadTarget } from '../readTarget';
+
 interface Asset {
   id: string;
   name: string;
@@ -40,16 +43,17 @@ function extractFilename(relativePath: string): string {
 
 /**
  * Extract account and dataset from SPARQL endpoint URL
- * Example: https://api.open-regels.triply.cc/datasets/stevengort/facts/services/facts/sparql
- * Returns: { account: "stevengort", dataset: "facts" }
+ * Example: <base>/datasets/<account>/facts/services/facts/sparql
+ * Returns: { account: "<account>", dataset: "facts" }
  */
 function parseEndpoint(endpoint: string): { account: string; dataset: string } | null {
   try {
     const match = endpoint.match(/datasets\/([^/]+)\/([^/]+)/);
     if (match) {
+      // The path segments are still URL-encoded; the request encodes them once.
       return {
-        account: match[1],
-        dataset: match[2],
+        account: decodeURIComponent(match[1]),
+        dataset: decodeURIComponent(match[2]),
       };
     }
     return null;
@@ -71,8 +75,7 @@ interface AssetsApiResponse {
  * Fetch assets from backend API
  */
 async function fetchAssets(account: string, dataset: string, apiToken?: string): Promise<Asset[]> {
-  // Use existing Vite environment variable with fallback
-  const backendUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
+  const { backendUrl } = getConfig();
 
   const params = new URLSearchParams({ account, dataset });
 
@@ -127,6 +130,39 @@ async function getAssets(endpoint: string, apiToken?: string): Promise<Asset[]> 
   }
 }
 
+type AssetUrlKind = 'complete' | 'incomplete' | 'other';
+
+// <host>/datasets/<account>/<dataset>/assets/<id>/<versionId>
+const COMPLETE_PATH = /^\/datasets\/[^/]+\/[^/]+\/assets\/[^/]+\/[^/]+$/;
+// <host>/<account>/<dataset>/assets/<name>
+const INCOMPLETE_PATH = /^\/[^/]+\/[^/]+\/assets\/[^/]+$/;
+
+/** Classifies an absolute URL by its path (as the backend does); a relative path is 'other'. */
+function classifyAssetUrl(url: string): AssetUrlKind {
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return 'other';
+  }
+  if (COMPLETE_PATH.test(path)) return 'complete';
+  if (INCOMPLETE_PATH.test(path)) return 'incomplete';
+  return 'other';
+}
+
+/** Whether the URL's host is the read target's API host or its UI host (`api.` dropped). */
+function isConfiguredHost(url: string): boolean {
+  const base = getReadTarget()?.baseUrl;
+  if (!base) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const api = new URL(base).hostname.toLowerCase();
+    return host === api || host === api.replace(/^api\./, '');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Resolve a relative logo path to actual TriplyDB asset URL
  *
@@ -146,26 +182,20 @@ export async function resolveLogo(
     return null;
   }
 
-  // Check if it's a TriplyDB asset URL WITHOUT version ID (needs resolution)
-  // Pattern: https://open-regels.triply.cc/{account}/{dataset}/assets/{filename}
-  const incompleteTriplyDbPattern = /^https?:\/\/.*\.triply\.cc\/[^/]+\/[^/]+\/assets\/[^/]+$/;
-  const isIncompleteTriplyDbUrl = incompleteTriplyDbPattern.test(relativePath);
+  // Asset URLs are recognised by their path, whatever the host (the same two
+  // shapes as the backend): a versioned one is usable as it is, an unversioned
+  // one is resolved through the assets API on the configured instance.
+  const kind = classifyAssetUrl(relativePath);
 
-  // If it's a complete URL with version ID, return as-is
-  // Pattern: https://api.open-regels.triply.cc/datasets/{account}/{dataset}/assets/{id}/{versionId}
-  const completeTriplyDbPattern =
-    /^https?:\/\/api\..*\.triply\.cc\/datasets\/[^/]+\/[^/]+\/assets\/[^/]+\/[^/]+$/;
-  const isCompleteTriplyDbUrl = completeTriplyDbPattern.test(relativePath);
-
-  if (isCompleteTriplyDbUrl) {
+  if (kind === 'complete') {
     // eslint-disable-next-line no-console
     console.log('[resolveLogo] Already a complete TriplyDB URL with version ID, returning as-is');
     return relativePath;
   }
 
-  // If it's some other full URL (not TriplyDB), return as-is
+  // Some other full URL, returned as-is
   if (
-    !isIncompleteTriplyDbUrl &&
+    kind === 'other' &&
     (relativePath.startsWith('http://') || relativePath.startsWith('https://'))
   ) {
     // eslint-disable-next-line no-console
@@ -182,7 +212,11 @@ export async function resolveLogo(
   // Find matching asset by filename
   const match = assets.find((asset) => asset.name === filename);
 
-  return match ? match.url : null;
+  if (match) return match.url;
+  // An unversioned asset URL on a host that is not the configured instance is
+  // returned unchanged (never fetched from here), as the backend does.
+  if (kind === 'incomplete' && !isConfiguredHost(relativePath)) return relativePath;
+  return null;
 }
 
 /**
