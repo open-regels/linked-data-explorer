@@ -449,7 +449,9 @@ than floating. `renovate.json` supplies the other half:
   dev-server start and push.
 - **The `dockerfile` manager** (on through `config:recommended`) keeps the
   `node` base-image digest in both Dockerfiles current, with its version tag;
-  see "The images this repository publishes" above. The smoke test's
+  see "The images this repository publishes" above. A `container base image`
+  group in `renovate.json` moves both Dockerfiles and `.nvmrc` in one pull
+  request, so the shared base and Node stay in step. The smoke test's
   PostgreSQL digest is in a shell script, which Renovate does not read.
 - **Four workspace groups** — `backend`, `frontend`, `ropa-site`, `dso-map-site`.
   An update that breaks one deployable should not be entangled with the others.
