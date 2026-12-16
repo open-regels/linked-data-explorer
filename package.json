@@ -24,7 +24,7 @@
     "check-supply-chain": "node scripts/check-supply-chain.mjs",
     "sbom": "node scripts/write-sbom.mjs",
     "sbom:check": "node scripts/write-sbom.mjs --check",
-    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs && node scripts/wait-for-fixtures.test.mjs && node scripts/check-lockfile-complete.test.mjs && node scripts/image-tags.test.mjs",
+    "test:scripts": "node scripts/promotion-targets.test.mjs && node scripts/dso-dossier.test.mjs && node scripts/generate-gemeente-boundaries.test.mjs && node scripts/wake-deploy-service.test.mjs && node scripts/wait-for-fixtures.test.mjs && node scripts/triplydb-health-warnings.test.mjs && node scripts/check-lockfile-complete.test.mjs && node scripts/image-tags.test.mjs",
     "check-mirror": "bash scripts/check-mirror.sh",
     "check-rip-bpmn": "node scripts/check-rip-bpmn-copies.mjs",
     "e2e:deploy-fixtures": "node scripts/deploy-e2e-fixtures.mjs",

@@ -93,10 +93,15 @@ export class SparqlService {
    *
    * @param query - SPARQL query string
    * @param endpoint - Optional SPARQL endpoint URL (defaults to config endpoint)
+   * @param timeoutMs - Optional per-request timeout, shorter than the client's
    * @returns Query results
    * @throws Error if query fails
    */
-  private async executeQuery(query: string, endpoint?: string): Promise<SparqlQueryResult> {
+  private async executeQuery(
+    query: string,
+    endpoint?: string,
+    timeoutMs?: number
+  ): Promise<SparqlQueryResult> {
     try {
       const targetEndpoint = endpoint || config.triplydb.endpoint;
 
@@ -120,6 +125,7 @@ export class SparqlService {
 
       const response = await client.post('', query, {
         headers: { 'Content-Type': 'application/sparql-query' },
+        ...(timeoutMs && { timeout: timeoutMs }),
       });
 
       return response.data as SparqlQueryResult;
@@ -1209,16 +1215,20 @@ SELECT ?service ?serviceTitle ?required ?requiredTitle WHERE {
    * NEW: Accepts optional endpoint parameter
    *
    * @param endpoint - Optional SPARQL endpoint URL
+   * @param timeoutMs - Optional bound that cancels the request, not only the wait
    * @returns Health status with latency
    */
-  async healthCheck(endpoint?: string): Promise<{
+  async healthCheck(
+    endpoint?: string,
+    timeoutMs?: number
+  ): Promise<{
     status: 'up' | 'down';
     latency?: number;
     error?: string;
   }> {
     try {
       const startTime = Date.now();
-      await this.executeQuery('SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 1', endpoint);
+      await this.executeQuery('SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 1', endpoint, timeoutMs);
       const latency = Date.now() - startTime;
 
       logger.debug('TriplyDB health check successful', {

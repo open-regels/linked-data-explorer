@@ -6,13 +6,13 @@ This package is part of the [linked-data-explorer](../../README.md) monorepo.
 
 Full documentation is at [iou-architectuur.open-regels.nl/linked-data-explorer](https://iou-architectuur.open-regels.nl/linked-data-explorer/).
 
-| Section | URL |
-|---|---|
-| Backend architecture | [/linked-data-explorer/developer/backend/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/backend/) |
-| API reference | [/linked-data-explorer/reference/api-reference/](https://iou-architectuur.open-regels.nl/linked-data-explorer/reference/api-reference/) |
-| Chain export | [/linked-data-explorer/developer/chain-export/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/chain-export/) |
-| Local development | [/linked-data-explorer/developer/local-development/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/local-development/) |
-| Deployment | [/linked-data-explorer/developer/deployment/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/deployment/) |
+| Section              | URL                                                                                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend architecture | [/linked-data-explorer/developer/backend/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/backend/)                     |
+| API reference        | [/linked-data-explorer/reference/api-reference/](https://iou-architectuur.open-regels.nl/linked-data-explorer/reference/api-reference/)         |
+| Chain export         | [/linked-data-explorer/developer/chain-export/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/chain-export/)           |
+| Local development    | [/linked-data-explorer/developer/local-development/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/local-development/) |
+| Deployment           | [/linked-data-explorer/developer/deployment/](https://iou-architectuur.open-regels.nl/linked-data-explorer/developer/deployment/)               |
 
 ## Running in CI
 
@@ -46,9 +46,15 @@ npm start -w @linked-data-explorer/backend
 - **Wait on `GET /v1/health/ready`.** It answers 200 once the backend serves
   requests (after its migrations) and calls nothing else. Wait on the engine
   separately, on `/engine-rest/version`.
-- **`GET /v1/health` answers 503 here, by design:** it checks TriplyDB and
+- **`GET /v1/health` reports `degraded` here, by design:** it checks TriplyDB and
   Operaton, and the CI `TRIPLYDB_ENDPOINT` is a placeholder. TriplyDB views are
-  not tested in CI.
+  not tested in CI. It answers 503 only while Operaton is unreachable. `services.triplydb.endpoints` names each probed TriplyDB
+  endpoint (`default`, or with a read target `dmnDiscovery`, `ronl` and
+  `facts`) with its own `status`, `latency` and `url`; `services.triplydb.status`
+  is `down` when any of them is, which makes the overall `status`
+  `degraded` but leaves the HTTP code at 200 (only Operaton down gives 503), so
+  the deploy gates keep passing. The ACC and production deploys read the
+  endpoints and warn about each one that is down.
 - **Operaton:** an engine with authentication off; leave `OPERATON_USERNAME`
   and `OPERATON_PASSWORD` unset.
 - **`HOST`:** `127.0.0.1` on the runner; `0.0.0.0` when another container must

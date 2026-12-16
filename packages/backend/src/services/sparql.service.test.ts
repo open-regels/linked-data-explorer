@@ -1125,6 +1125,26 @@ describe('healthCheck', () => {
     });
   });
 
+  test('a timeout bounds the request itself', async () => {
+    mockPost.mockResolvedValue(bindings([]));
+
+    await service().healthCheck(undefined, 1500);
+
+    expect(mockPost).toHaveBeenCalledWith(
+      '',
+      expect.any(String),
+      expect.objectContaining({ timeout: 1500 })
+    );
+  });
+
+  test('without a timeout the request keeps the client default', async () => {
+    mockPost.mockResolvedValue(bindings([]));
+
+    await service().healthCheck();
+
+    expect(mockPost.mock.calls.at(-1)?.[2]).not.toHaveProperty('timeout');
+  });
+
   test('honours an endpoint override', async () => {
     mockPost.mockResolvedValue(bindings([]));
     const svc = service();
