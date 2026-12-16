@@ -207,18 +207,27 @@ in its deploy package:
   prebuilt binding through its install script, so `--ignore-scripts` is not used for the
   backend, and the build needs network access.
 
-**The OpenAPI documents' `servers` become relative.** Decided by the owner, 16 December
-2026.
+**The OpenAPI documents' `servers` are set when they are served.** Decided by the owner,
+16 December 2026. It replaces an earlier choice of relative servers: the API Design Rules
+lint (`nlgov:servers-use-https`) rejects a server that does not start with `https://`.
 - **Today:** `openapi.json` and `openapi.v2.json`, and their YAML sources, list the
   acceptance and production backends by hostname, and `/v1/openapi` serves them as they
   are.
-- **After the change:** they list the relative `/v1` and `/v2`, which resolve to whichever
-  host serves the document.
-- **Everywhere, not only in the image:** one document, and no image-only build step. On
-  ACC and PROD a relative server resolves to the same host as today.
-- **Tests:** contract tests or lint rules that assert the absolute servers are updated
-  with it.
-- **The effect:** this removes the last tier hostname from what the backend image serves,
+- **Stored:** each document lists one server,
+  `https://backend.example.invalid/v1` (or `/v2`). It passes the lint and names no host
+  of ours.
+- **Served:** `/v1/openapi` and `/v2/openapi.json` replace that server with the base
+  URL of the instance, plus the major version.
+  - **The base URL** comes from a new, optional `PUBLIC_URL` setting.
+  - **When it is unset,** it is the request's own origin: the scheme from
+    `X-Forwarded-Proto` when present, otherwise the request's, and the `Host` header.
+    ACC and PROD then serve their own host as today, with no new App Service setting.
+  - **A Host header** that is not a plain host and port is not echoed; the stored
+    placeholder is served instead.
+- **Tests:** the document tests that assert the two absolute servers are updated to the
+  placeholder; new route tests cover `PUBLIC_URL`, the request origin and the refused
+  Host.
+- **The effect:** this removes the last tier hostname from what the backend image ships,
   so the hostname check can cover the backend image too.
 
 ### CI: `images.yml` in each repository
