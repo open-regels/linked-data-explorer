@@ -9,6 +9,12 @@ inputs:
   origins:
     description: Comma-separated app origins that Keycloak's public clients accept (http://host:port, no path).
     default: http://localhost:4173,http://localhost:3000,http://localhost:4174
+  realm:
+    description: >-
+      A consumer's realm export (realm ronl), as a path in the consumer's workspace. Keycloak then
+      imports it with this repository's CI clients, the lde-author role and the lde-e2e user added.
+      Empty: the CI realm alone.
+    default: ""
   postgres:
     description: "'true' to start Postgres (database lde_e2e on 5432)."
     default: "false"
@@ -78,15 +84,22 @@ runs:
             fail "backend-image was not checked; refusing to start it"
         fi
 
-    # The realm as committed, with the consumer's origins on its public clients.
+    # The CI realm as committed, or the consumer's realm with the CI realm's
+    # clients, role and user added (realm); then the consumer's origins on its
+    # public clients.
     - name: Start Keycloak
       shell: bash
       env:
         ORIGINS: ${{ inputs.origins }}
+        REALM: ${{ inputs.realm }}
       run: |
         root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
         mkdir -p "$RUNNER_TEMP/lde-realm"
-        node "$GITHUB_ACTION_PATH/realm-origins.mjs" \
+        base=()
+        if [ -n "$REALM" ]; then
+          base=(--base "$GITHUB_WORKSPACE/$REALM")
+        fi
+        node "$GITHUB_ACTION_PATH/realm-origins.mjs" "${base[@]}" \
           "$root/packages/e2e/keycloak/ronl-ci-realm.json" \
           "$RUNNER_TEMP/lde-realm/ronl-ci-realm.json" "$ORIGINS"
         docker run -d --name lde-keycloak -p 8080:8080 \
