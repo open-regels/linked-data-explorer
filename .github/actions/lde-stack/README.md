@@ -52,6 +52,7 @@ shows the digest. A tag without a digest, or another image, is refused.
 | Input           | Default                                                             | Meaning                                                                                                    |
 | --------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `origins`       | `http://localhost:4173,http://localhost:3000,http://localhost:4174` | The app origins Keycloak's public clients accept, and the backend's CORS list: `http://host:port`, no path |
+| `realm`         | `""`                                                                | A consumer's realm export, as a path in its workspace: see [A consumer's realm](#a-consumers-realm)        |
 | `postgres`      | `false`                                                             | Start Postgres                                                                                             |
 | `backend`       | `false`                                                             | Start the backend from `backend-image`, as the container `lde-backend`                                     |
 | `backend-port`  | `3001`                                                              | The backend's port                                                                                         |
@@ -60,6 +61,28 @@ shows the digest. A tag without a digest, or another image, is refused.
 `postgres` and `backend` take exactly `true` or `false`; anything else is
 refused. Keycloak stays on 8080 (the realm's token issuer is
 `http://localhost:8080/realms/ronl`) and Postgres on 5432.
+
+## A consumer's realm
+
+A consumer whose app needs its own realm passes it as `realm`, a path in the
+consumer's workspace, for example `realm: config/keycloak/ronl-realm.json` (the
+RONL Business API's E2E gate, ronl-business-api#265). Keycloak then imports
+that realm with this repository's CI parts added, read from
+`packages/e2e/keycloak/ronl-ci-realm.json`: the clients
+`linked-data-explorer`, `ttl-editor` and `lde-e2e`, the realm role
+`lde-author` and the user `lde-e2e`. The outputs `e2e-username`,
+`e2e-password` and `e2e-client-secret` are the same as without it.
+
+Each added client carries three protocol mappers (`client-mappers.json`):
+realm roles to `realm_access.roles`, the username to `preferred_username`, the
+full name to `name`. A realm that defines its own client scopes gets none of
+Keycloak's default ones, and without these mappers `lde-e2e`'s tokens would
+carry no `lde-author`. The consumer's own clients are not changed, except
+that `origins` applies to every public client, theirs included.
+
+The step refuses, naming the cause, a file it cannot read or that is not
+JSON, a realm not named `ronl`, and a realm that already has one of the
+clients, the role or the user it adds.
 
 ## Outputs
 

@@ -42,7 +42,7 @@
 
 - Produces: `withLdeParts(base: object, ci: object, mappers: object[]): object`; CLI `node realm-origins.mjs [--base <path>] <ci-in> <out> <origins>`.
 
-- [ ] **Step 1: Write the failing tests** in `stack-action.test.ts`, with a small consumer fixture (realm `ronl`; a public client `consumer-app` with ACC redirect URIs; a confidential client; one realm role; one user; `clientScopes` `[{name:'municipality'}]`; `identityProviders` `[{alias:'digid'}]`):
+- [x] **Step 1: Write the failing tests** in `stack-action.test.ts`, with a small consumer fixture (realm `ronl`; a public client `consumer-app` with ACC redirect URIs; a confidential client; one realm role; one user; `clientScopes` `[{name:'municipality'}]`; `identityProviders` `[{alias:'digid'}]`):
   - `the merge adds the CI realm's clients, role and user`: client ids of the result = fixture's + `linked-data-explorer`, `ttl-editor`, `lde-e2e`; roles include `lde-author`; users include `lde-e2e`.
   - `each added client carries the three mappers, and only those`: `protocolMappers` names = `['realm_roles','username','full name']`; the fixture's clients have no `protocolMappers` added.
   - `the consumer's realm is otherwise unchanged`: result minus the added entries deep-equals the fixture; inputs not mutated.
@@ -52,9 +52,9 @@
   - `origins apply to the merged public clients`: `withOrigins(withLdeParts(…), 'http://localhost:5173')` → `consumer-app`, `linked-data-explorer`, `ttl-editor` accept exactly that origin.
   - `the CLI merges with --base and refuses a missing file`: spawn the script with `--base <tmp fixture>` → exit 0 and output with `lde-e2e`; with `--base <missing>` → exit 1, stderr `::error::` naming the path.
   - `without --base the CLI writes today's realm`: output deep-equals `withOrigins(ci, origins)`.
-- [ ] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: the new tests FAIL (`withLdeParts` not exported).
-- [ ] **Step 3: Create `client-mappers.json`** (Global Constraints) and **implement `withLdeParts`** and the `--base` CLI option in `realm-origins.mjs`; add the declaration to `realm-origins.d.mts`. Update the file's header comment.
-- [ ] **Step 4: Run** the support tests. Expected: all PASS.
+- [x] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: the new tests FAIL (`withLdeParts` not exported).
+- [x] **Step 3: Create `client-mappers.json`** (Global Constraints) and **implement `withLdeParts`** and the `--base` CLI option in `realm-origins.mjs`; add the declaration to `realm-origins.d.mts`. Update the file's header comment.
+- [x] **Step 4: Run** the support tests. Expected: all PASS.
 
 ### Task 2: The action input and its documentation
 
@@ -67,9 +67,13 @@
 
 - Consumes: the CLI from Task 1.
 
-- [ ] **Step 1: Write the failing test** `the action passes realm to the script only when set`: the "Start Keycloak" step text sets `REALM: ${{ inputs.realm }}` in `env` and calls the script with `--base "$GITHUB_WORKSPACE/$REALM"` only inside `if [ -n "$REALM" ]`; the `inputs:` block has `realm:` with `default: ""`.
-- [ ] **Step 2: Run** the support tests. Expected: that test FAILS.
-- [ ] **Step 3: Add the input and wire the step**: `realm` input with its description; in "Start Keycloak", build the argument list with `--base` when `REALM` is non-empty; the written file name stays `ronl-ci-realm.json`. README: the `realm` row in Inputs, and a short section "A consumer's realm" (what is added, the mappers and why, the refusals, origins on every public client).
-- [ ] **Step 4: Run** the support tests, `npm run typecheck --workspace=@linked-data-explorer/e2e`, `npm run lint`, `npm run check-format`, `npm run check-supply-chain`, and zizmor on `.github/` as the repository runs it. Expected: all clean.
-- [ ] **Step 5: Probe the real thing**: run the CLI with `--base` on ronl-business-api's `config/keycloak/ronl-realm.json` into a scratch folder, import it into `quay.io/keycloak/keycloak:23.0@sha256:14e99d6f…` on `127.0.0.1:18090`, take a password grant for `lde-e2e`. Expected: `realm_access.roles` holds `lde-author`, `preferred_username` `lde-e2e`, `name` `E2E Author`. Remove the container. Record the result in the pull request.
+- [x] **Step 1: Write the failing test** `the action passes realm to the script only when set`: the "Start Keycloak" step text sets `REALM: ${{ inputs.realm }}` in `env` and calls the script with `--base "$GITHUB_WORKSPACE/$REALM"` only inside `if [ -n "$REALM" ]`; the `inputs:` block has `realm:` with `default: ""`.
+- [x] **Step 2: Run** the support tests. Expected: that test FAILS.
+- [x] **Step 3: Add the input and wire the step**: `realm` input with its description; in "Start Keycloak", build the argument list with `--base` when `REALM` is non-empty; the written file name stays `ronl-ci-realm.json`. README: the `realm` row in Inputs, and a short section "A consumer's realm" (what is added, the mappers and why, the refusals, origins on every public client).
+- [x] **Step 4: Run** the support tests, `npm run typecheck --workspace=@linked-data-explorer/e2e`, `npm run lint`, `npm run check-format`, `npm run check-supply-chain`, and zizmor on `.github/` as the repository runs it. Expected: all clean.
+- [x] **Step 5: Probe the real thing**: run the CLI with `--base` on ronl-business-api's `config/keycloak/ronl-realm.json` into a scratch folder, import it into `quay.io/keycloak/keycloak:23.0@sha256:14e99d6f…` on `127.0.0.1:18090`, take a password grant for `lde-e2e`. Expected: `realm_access.roles` holds `lde-author`, `preferred_username` `lde-e2e`, `name` `E2E Author`. Remove the container. Record the result in the pull request.
 - [ ] **Step 6: Commits** (owner approves each): the design and this plan; then the implementation.
+
+## Execution notes
+
+Built 17 December 2026. The probe of Step 5 ran the CLI with `--base` on ronl-business-api's `config/keycloak/ronl-realm.json`: `lde-e2e`'s token held `lde-author`, `preferred_username` `lde-e2e` and `name` `E2E Author`, and `ronl-business-api` accepted `http://localhost:5173` as redirect. No deviations from the steps.
