@@ -251,6 +251,28 @@ test('the action passes realm to the script only when it is set', () => {
   assert.match(step, /realm-origins\.mjs" "\$\{base\[@\]\}" \\/);
 });
 
+// ronl-business-api#265: the RONL login pages are its own theme; the E2E gate's
+// accessibility scans need them, not Keycloak's default.
+test("the action mounts a consumer's themes folder only when it is set, and refuses a missing one", () => {
+  const action = readFileSync(
+    new URL('../../../.github/actions/lde-stack/action.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(action, /^ {2}themes:\n(?: {4}.*\n)*? {4}default: ""$/m);
+  const step = action.slice(
+    action.indexOf('- name: Start Keycloak'),
+    action.indexOf('- name: Start Operaton')
+  );
+  assert.match(step, /THEMES: \$\{\{ inputs\.themes \}\}/);
+  assert.match(step, /if \[ -n "\$THEMES" \]; then/);
+  assert.match(step, /\[ -d "\$GITHUB_WORKSPACE\/\$THEMES" \] \|\| \{\s*echo "::error::themes: /);
+  assert.match(step, /themes=\(-v "\$GITHUB_WORKSPACE\/\$THEMES:\/opt\/keycloak\/themes:ro"\)/);
+  assert.match(
+    step,
+    /docker run -d --name lde-keycloak[^\n]*\\\n(?:.*\\\n)*?\s*"\$\{themes\[@\]\}" \\/
+  );
+});
+
 const PER_RUN = [
   'PORT',
   'CORS_ORIGIN',

@@ -49,14 +49,15 @@ shows the digest. A tag without a digest, or another image, is refused.
 
 ## Inputs
 
-| Input           | Default                                                             | Meaning                                                                                                    |
-| --------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `origins`       | `http://localhost:4173,http://localhost:3000,http://localhost:4174` | The app origins Keycloak's public clients accept, and the backend's CORS list: `http://host:port`, no path |
-| `realm`         | `""`                                                                | A consumer's realm export, as a path in its workspace: see [A consumer's realm](#a-consumers-realm)        |
-| `postgres`      | `false`                                                             | Start Postgres                                                                                             |
-| `backend`       | `false`                                                             | Start the backend from `backend-image`, as the container `lde-backend`                                     |
-| `backend-port`  | `3001`                                                              | The backend's port                                                                                         |
-| `operaton-port` | `8081`                                                              | Operaton's host port                                                                                       |
+| Input           | Default                                                             | Meaning                                                                                                         |
+| --------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `origins`       | `http://localhost:4173,http://localhost:3000,http://localhost:4174` | The app origins Keycloak's public clients accept, and the backend's CORS list: `http://host:port`, no path      |
+| `realm`         | `""`                                                                | A consumer's realm export, as a path in its workspace: see [A consumer's realm](#a-consumers-realm)             |
+| `themes`        | `""`                                                                | A consumer's Keycloak themes folder, as a path in its workspace: see [A consumer's themes](#a-consumers-themes) |
+| `postgres`      | `false`                                                             | Start Postgres                                                                                                  |
+| `backend`       | `false`                                                             | Start the backend from `backend-image`, as the container `lde-backend`                                          |
+| `backend-port`  | `3001`                                                              | The backend's port                                                                                              |
+| `operaton-port` | `8081`                                                              | Operaton's host port                                                                                            |
 
 `postgres` and `backend` take exactly `true` or `false`; anything else is
 refused. Keycloak stays on 8080 (the realm's token issuer is
@@ -83,6 +84,16 @@ that `origins` applies to every public client, theirs included.
 The step refuses, naming the cause, a file it cannot read or that is not
 JSON, a realm not named `ronl`, and a realm that already has one of the
 clients, the role or the user it adds.
+
+## A consumer's themes
+
+A consumer whose realm selects its own login theme passes its themes folder as
+`themes`, a path in its workspace holding one folder per theme, for example
+`themes: keycloak-themes` (the RONL Business API's E2E gate, whose
+accessibility scans cover its login pages, ronl-business-api#265). It is
+mounted read-only as `/opt/keycloak/themes`; the realm selects the theme with
+`loginTheme`. A folder that does not exist is refused by name. Without it,
+Keycloak serves its own themes.
 
 ## Outputs
 
