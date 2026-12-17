@@ -350,8 +350,12 @@ action's settings (a support test keeps their names equal). The editor's own
 preflight (`e2e/stack.js`, with `ciProblems` from `e2e/localGuard.mjs`)
 refuses any service off the runner before each stack journey;
 `e2e/localGuard.check.mjs` first runs the guard's self-test. Same permissions
-(`contents: read`), no secrets, and not a required check: it runs another
-repository's tests.
+(`contents: read`) and no secrets. It is a required check in the "acc
+supply-chain gate" ruleset since 17 December 2026 (owner's decision), next to
+`E2E`: an LDE change that breaks the editor cannot merge. A deliberate breaking
+change then needs an editor commit that handles it first (tested against an
+`acc` backend image), and the pull request here moves the TTL pin to it. If the
+job proves flaky, it comes off the ruleset; an admin can bypass a single merge.
 
 ## Dependency audit, daily
 
