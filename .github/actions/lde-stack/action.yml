@@ -15,6 +15,12 @@ inputs:
       imports it with this repository's CI clients, the lde-author role and the lde-e2e user added.
       Empty: the CI realm alone.
     default: ""
+  themes:
+    description: >-
+      A consumer's Keycloak themes folder (one folder per theme, as in /opt/keycloak/themes), as a
+      path in the consumer's workspace. Mounted read-only for Keycloak; the realm selects the theme
+      (loginTheme). Empty: Keycloak's own themes.
+    default: ""
   postgres:
     description: "'true' to start Postgres (database lde_e2e on 5432)."
     default: "false"
@@ -86,12 +92,14 @@ runs:
 
     # The CI realm as committed, or the consumer's realm with the CI realm's
     # clients, role and user added (realm); then the consumer's origins on its
-    # public clients.
+    # public clients. A consumer's themes folder, when given, replaces
+    # /opt/keycloak/themes (empty in the image: the built-in themes are in jars).
     - name: Start Keycloak
       shell: bash
       env:
         ORIGINS: ${{ inputs.origins }}
         REALM: ${{ inputs.realm }}
+        THEMES: ${{ inputs.themes }}
       run: |
         root=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)
         mkdir -p "$RUNNER_TEMP/lde-realm"
@@ -102,9 +110,18 @@ runs:
         node "$GITHUB_ACTION_PATH/realm-origins.mjs" "${base[@]}" \
           "$root/packages/e2e/keycloak/ronl-ci-realm.json" \
           "$RUNNER_TEMP/lde-realm/ronl-ci-realm.json" "$ORIGINS"
+        themes=()
+        if [ -n "$THEMES" ]; then
+          [ -d "$GITHUB_WORKSPACE/$THEMES" ] || {
+            echo "::error::themes: no folder $THEMES in the workspace"
+            exit 1
+          }
+          themes=(-v "$GITHUB_WORKSPACE/$THEMES:/opt/keycloak/themes:ro")
+        fi
         docker run -d --name lde-keycloak -p 8080:8080 \
           -e KC_HOSTNAME=localhost -e KC_HTTP_ENABLED=true -e KC_HOSTNAME_STRICT=false \
           -v "$RUNNER_TEMP/lde-realm:/opt/keycloak/data/import:ro" \
+          "${themes[@]}" \
           quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8 \
           start-dev --import-realm
 
