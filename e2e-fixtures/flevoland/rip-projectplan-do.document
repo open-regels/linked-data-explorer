@@ -1,0 +1,234 @@
+{
+  "id": "rip-projectplan-do",
+  "name": "RIP — Adopted Project Plan, DO phase (Vastgesteld Projectplan DO)",
+  "description": "The project plan as adopted at the close of the DO phase. Hands over to R3.1 Laten opstellen concept bestektekeningen.",
+  "processKey": "RipR24Process",
+  "serviceId": "RipR24",
+  "schemaVersion": 1,
+  "readonly": false,
+  "status": "wip",
+  "createdAt": "2026-09-01T00:00:00.000Z",
+  "updatedAt": "2026-09-01T00:00:00.000Z",
+  "assets": [],
+  "bindings": [
+    {
+      "id": "b1",
+      "placeholder": "{{projectNumber}}",
+      "variableKey": "projectNumber",
+      "source": "process",
+      "label": "Project number"
+    },
+    {
+      "id": "b2",
+      "placeholder": "{{projectName}}",
+      "variableKey": "projectName",
+      "source": "process",
+      "label": "Project name"
+    },
+    {
+      "id": "b3",
+      "placeholder": "{{projectplanDoReferentie}}",
+      "variableKey": "projectplanDoReferentie",
+      "source": "process",
+      "label": "Project plan reference"
+    },
+    {
+      "id": "b4",
+      "placeholder": "{{projectplanDoVastgesteldOp}}",
+      "variableKey": "projectplanDoVastgesteldOp",
+      "source": "process",
+      "label": "Adopted on"
+    },
+    {
+      "id": "b5",
+      "placeholder": "{{doReferentie}}",
+      "variableKey": "doReferentie",
+      "source": "process",
+      "label": "Final DO reference"
+    },
+    {
+      "id": "b6",
+      "placeholder": "{{linkedDocNumber_rip-projectraming-do}}",
+      "variableKey": "linkedDocNumber_rip-projectraming-do",
+      "source": "process",
+      "label": "DO project estimate reference"
+    },
+    {
+      "id": "b7",
+      "placeholder": "{{linkedDocNumber_rip-ils-flevoland}}",
+      "variableKey": "linkedDocNumber_rip-ils-flevoland",
+      "source": "process",
+      "label": "ILS reference"
+    },
+    {
+      "id": "b8",
+      "placeholder": "{{accordeerOpmerkingenDo}}",
+      "variableKey": "accordeerOpmerkingenDo",
+      "source": "process",
+      "label": "Comments"
+    }
+  ],
+  "zones": {
+    "letterhead": {
+      "blocks": [
+        {
+          "id": "lh1",
+          "type": "text",
+          "label": "Organisation header",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Province of Flevoland"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Infrastructure — Regular Infrastructure Projects"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reference": {
+      "blocks": [
+        {
+          "id": "ref1",
+          "type": "text",
+          "label": "Document reference",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Project plan {{projectplanDoReferentie}} · project {{projectNumber}} — {{projectName}}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "body": {
+      "blocks": [
+        {
+          "id": "bd1",
+          "type": "text",
+          "label": "Adopted project plan — closing the DO phase",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Adopted project plan — closing the DO phase"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Project plan {{projectplanDoReferentie}} for project {{projectNumber}} — {{projectName}} was adopted on {{projectplanDoVastgesteldOp}}, closing the DO phase."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "The plan incorporates the final detailed design {{doReferentie}}, the DO project estimate {{linkedDocNumber_rip-projectraming-do}} and the assessed ILS {{linkedDocNumber_rip-ils-flevoland}}."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Comments: {{accordeerOpmerkingenDo}}"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "With this adoption the project moves to R3.1, drawing up the draft specification and drawings."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "closing": {
+      "blocks": []
+    },
+    "signOff": {
+      "blocks": [
+        {
+          "id": "so1",
+          "type": "text",
+          "label": "Signatures",
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Approved by the project leader"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Project: {{projectNumber}} — {{projectName}}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "contactInformation": {
+      "blocks": []
+    },
+    "annex": {
+      "blocks": []
+    }
+  }
+}
