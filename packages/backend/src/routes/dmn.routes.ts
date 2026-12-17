@@ -408,7 +408,7 @@ router.post('/deploy', optionalAuthor, async (req: Request, res: Response) => {
     if (res.locals.user) {
       const result = await operatonService.deployDrd(xml, deploymentName, resourceName);
       res.json({
-        success: true,
+        ok: true,
         data: { deploymentId: result.deploymentId },
         timestamp: new Date().toISOString(),
       });
