@@ -182,8 +182,10 @@ jobs:
   # sign-in) would reach neither repository's CI until the editor moved its
   # pin. The editor runs at a pinned commit, moved by hand like E2E's above;
   # the action starts only the services, and scripts/start-ci-backend.sh starts
-  # the backend from this checkout with the action's settings. Not a required
-  # check: it runs another repository's tests. No secrets.
+  # the backend from this checkout with the action's settings. A required
+  # check in the "acc supply-chain gate" ruleset since 17 December 2026, next
+  # to E2E: keep its name, or pull requests wait for a check that never
+  # reports. No secrets.
   ttl-journeys:
     name: TTL editor journeys
     runs-on: ubuntu-24.04
