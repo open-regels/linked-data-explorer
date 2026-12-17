@@ -243,7 +243,9 @@ jobs:
           LDE_E2E_USERNAME: ${{ steps.lde.outputs.e2e-username }}
           LDE_E2E_PASSWORD: ${{ steps.lde.outputs.e2e-password }}
         run: |
-          # The editor's own guard: no backend, Operaton or Keycloak off the runner.
+          # The guard's own self-test. The refusal itself runs before each stack
+          # journey, in the editor's preflight (e2e/stack.js, ciProblems from
+          # e2e/localGuard.mjs): no backend, Operaton or Keycloak off the runner.
           node e2e/localGuard.check.mjs
           # The preflight adds /engine-rest itself.
           export E2E_OPERATON_URL="${OPERATON_URL%/engine-rest}"

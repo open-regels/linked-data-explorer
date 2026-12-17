@@ -45,10 +45,10 @@
 
 - [x] **Step 1:** Job `ttl-journeys`, name `TTL editor journeys`: checkouts, the action (`backend: 'false'`), Node from `.nvmrc`, `npm ci`, backend build, `start-ci-backend.sh`, editor `npm ci` and Chromium (its own `npx playwright install --with-deps chromium` script, `e2e:install-browser`), the journeys with the constraints' env, then on failure: the editor's report as `ttl-e2e-report`, the backend's log, the services' logs.
 - [x] **Step 2:** `SECURITY-PIPELINE.md`: the job, the TTL pin and how it moves, no secrets, not required. README: consumers' journeys also run here against each pull request.
-- [ ] **Step 3: Checks:** zizmor offline, `check-supply-chain`, support tests, lint, Prettier. Tick, stage.
+- [x] **Step 3: Checks:** zizmor offline, `check-supply-chain`, support tests, lint, Prettier. Tick, stage.
 
 ### Task 3: pull request, demo, review
 
-- [ ] **Step 1:** Ask to commit, push, open the pull request; the new job green.
-- [ ] **Step 2:** With the owner's yes: failure demo (a deliberately broken response on a call the editor makes, e.g. the deploy options) and its revert; the job fails with `ttl-e2e-report` attached, then passes.
+- [x] **Step 1:** Ask to commit, push, open the pull request; the new job green.
+- [x] **Step 2:** With the owner's yes: failure demo (a deliberately broken response on a call the editor makes, e.g. the deploy options) and its revert; the job fails with `ttl-e2e-report` attached, then passes.
 - [ ] **Step 3:** With the owner's yes: final review; fixes test-first.
