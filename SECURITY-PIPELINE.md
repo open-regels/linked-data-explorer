@@ -333,6 +333,19 @@ image this repository publishes. It is the same pin as `LDE_BACKEND_IMAGE` in
 digest; the action refuses a tag without one, or another image. Nothing is
 built in the consumer's job.
 
+Since #460 a third job, `TTL editor journeys`, runs the TTL editor's own DMN
+journeys (validate, deploy, evaluate, sign-in) against this pull request's
+backend, so an LDE change that breaks one of the editor's calls fails here
+rather than after a release. The editor is checked out read-only
+(`persist-credentials: false`) at a full commit SHA on its `acc`, moved by hand
+with a pull request here, like `E2E`'s TTL checkout; its `npm ci` installs from
+its own lockfile. The action starts only the services; the backend is built
+from this checkout and started by `scripts/start-ci-backend.sh` with the
+action's settings (a support test keeps them equal). The editor's own
+`e2e/localGuard.check.mjs` refuses any service off the runner before a journey
+runs. Same permissions (`contents: read`), no secrets, and not a required check:
+it runs another repository's tests.
+
 The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
 (`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`
 reads from it. A pinned commit, not a branch: a ttl-editor change reaches

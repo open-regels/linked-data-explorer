@@ -158,3 +158,37 @@ test("the action accepts the image only on the check's ok", () => {
     /\[ "\$\(node "\$GITHUB_ACTION_PATH\/backend-image\.mjs" "\$BACKEND_IMAGE"\)" = ok \] \|\|/
   );
 });
+
+// The TTL editor's journeys in LDE's CI (#460) start the pull request's
+// backend with scripts/start-ci-backend.sh, outside the action. It must give
+// the backend the same settings the action gives its container.
+const perRunNames = (text: string, pattern: RegExp) =>
+  [...text.matchAll(pattern)].map((m) => m[1]).sort();
+
+test("start-ci-backend.sh sets the backend's per-run settings the action sets", () => {
+  const action = readFileSync(
+    new URL('../../../.github/actions/lde-stack/action.yml', import.meta.url),
+    'utf8'
+  );
+  const step = action.slice(
+    action.indexOf('- name: Start the backend'),
+    action.indexOf('docker run -d --name lde-backend')
+  );
+  const script = readFileSync(
+    new URL('../../../scripts/start-ci-backend.sh', import.meta.url),
+    'utf8'
+  );
+  const fromAction = perRunNames(step, /-e "?([A-Z_]+)=/g);
+  const fromScript = perRunNames(script, /^\s*export ([A-Z_]+)=/gm);
+  assert.deepEqual(fromAction, [
+    'CORS_ORIGIN',
+    'DATABASE_URL',
+    'KEYCLOAK_URL',
+    'OPERATON_BASE_URL',
+    'OPERATON_PASSWORD',
+    'OPERATON_USERNAME',
+    'PORT',
+  ]);
+  assert.deepEqual(fromScript, fromAction);
+  assert.match(script, /\.github\/actions\/lde-stack\/backend-env\.json/);
+});

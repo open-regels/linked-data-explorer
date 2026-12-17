@@ -1,6 +1,6 @@
 # The TTL editor's journeys in LDE's CI (#460) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A non-required job `TTL editor journeys` runs the TTL editor's stack journeys against each pull request's own backend.
 
@@ -34,17 +34,17 @@
 
 **Interfaces:** Produces `scripts/start-ci-backend.sh` (env `ORIGINS`, `BACKEND_PORT`, `OPERATON_PORT`; runs from the repository root after the backend is built; exit 1 with the log when the backend is not ready).
 
-- [ ] **Step 1: Write the failing test:** the setting names the script passes (beyond `backend-env.json`) equal the `-e` names in the action's `Start the backend` step: `PORT`, `CORS_ORIGIN`, `KEYCLOAK_URL`, `OPERATON_BASE_URL`, `OPERATON_USERNAME`, `OPERATON_PASSWORD`, `DATABASE_URL`. And the script reads `backend-env.json` from the action's folder.
-- [ ] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: FAIL (script missing).
-- [ ] **Step 3: Implement** the script: `set -euo pipefail`, export the settings, `nohup node packages/backend/dist/index.js` from a folder without `.env`, then `WAIT_PID` + `wait-for.sh`; on failure print the log's last 200 lines.
-- [ ] **Step 4: Run** the support checks and `bash -n`. Expected: PASS.
+- [x] **Step 1: Write the failing test:** the setting names the script passes (beyond `backend-env.json`) equal the `-e` names in the action's `Start the backend` step: `PORT`, `CORS_ORIGIN`, `KEYCLOAK_URL`, `OPERATON_BASE_URL`, `OPERATON_USERNAME`, `OPERATON_PASSWORD`, `DATABASE_URL`. And the script reads `backend-env.json` from the action's folder.
+- [x] **Step 2: Run** `npm run test:support --workspace=@linked-data-explorer/e2e`. Expected: FAIL (script missing).
+- [x] **Step 3: Implement** the script: `set -euo pipefail`, export the settings, `nohup node packages/backend/dist/index.js` from a folder without `.env`, then `WAIT_PID` + `wait-for.sh`; on failure print the log's last 200 lines.
+- [x] **Step 4: Run** the support checks and `bash -n`. Expected: PASS.
 
 ### Task 2: the job
 
 **Files:** Modify `.github/workflows/e2e.yml`, `SECURITY-PIPELINE.md`, `.github/actions/lde-stack/README.md` (a line on the job).
 
-- [ ] **Step 1:** Job `ttl-journeys`, name `TTL editor journeys`: checkouts, the action (`backend: 'false'`), Node from `.nvmrc`, `npm ci`, backend build, `start-ci-backend.sh`, editor `npm ci` and Chromium (its own `npx playwright install --with-deps chromium` script, `e2e:install-browser`), the journeys with the constraints' env, then on failure: the editor's report as `ttl-e2e-report`, the backend's log, the services' logs.
-- [ ] **Step 2:** `SECURITY-PIPELINE.md`: the job, the TTL pin and how it moves, no secrets, not required. README: consumers' journeys also run here against each pull request.
+- [x] **Step 1:** Job `ttl-journeys`, name `TTL editor journeys`: checkouts, the action (`backend: 'false'`), Node from `.nvmrc`, `npm ci`, backend build, `start-ci-backend.sh`, editor `npm ci` and Chromium (its own `npx playwright install --with-deps chromium` script, `e2e:install-browser`), the journeys with the constraints' env, then on failure: the editor's report as `ttl-e2e-report`, the backend's log, the services' logs.
+- [x] **Step 2:** `SECURITY-PIPELINE.md`: the job, the TTL pin and how it moves, no secrets, not required. README: consumers' journeys also run here against each pull request.
 - [ ] **Step 3: Checks:** zizmor offline, `check-supply-chain`, support tests, lint, Prettier. Tick, stage.
 
 ### Task 3: pull request, demo, review

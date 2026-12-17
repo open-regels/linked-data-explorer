@@ -89,6 +89,13 @@ container, so the job's `env:` does not reach it: it sees only the settings in
 Operaton, database) and the image's own defaults. The services take ports 8080 (Keycloak) and 5432
 (Postgres): do not run a service of your own on them.
 
+## Consumers' journeys in LDE's own CI
+
+A consumer pins the stable backend, so an LDE change that breaks it would show
+only when the consumer moves its pin. LDE's CI therefore also runs the TTL
+editor's journeys against each pull request's own backend (job `TTL editor
+journeys`, #460), with the editor at a pinned commit.
+
 ## When it fails
 
 Each service has a bounded wait (Operaton 120 s, Keycloak 180 s, Postgres
