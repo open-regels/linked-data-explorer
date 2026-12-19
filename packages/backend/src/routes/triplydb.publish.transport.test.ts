@@ -96,9 +96,15 @@ describe('a real AxiosError through the service and the route', () => {
   });
 
   test('a failed logo and a failed service sync answer 200 without the token, and log none', async () => {
-    // The TTL upload succeeds; every later call (logo, graph list, sync) fails.
+    // The TTL upload and its job succeed; every later call (logo, graph list, sync) fails.
+    const job = JSON.stringify({
+      jobId: '6b26629e4add742a20c1f9d2',
+      status: 'finished',
+      graphNames: [BODY.graph],
+    });
     mockRequest
-      .mockResolvedValueOnce({ status: 200, statusText: 'OK', data: '{}' })
+      .mockResolvedValueOnce({ status: 200, statusText: 'OK', data: job })
+      .mockResolvedValueOnce({ status: 200, statusText: 'OK', data: job })
       .mockRejectedValue(transportFailure());
 
     const res = await request(makeApp()).post('/v1/triplydb/publish').send(BODY);

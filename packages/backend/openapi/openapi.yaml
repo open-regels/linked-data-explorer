@@ -1999,7 +1999,8 @@ paths:
       tags: [Discovery]
       summary: Publish a service description as the signed-in author
       description: >-
-        Changes remote state (ttl-editor#234). Uploads the TTL into its graph,
+        Changes remote state (ttl-editor#234). Uploads the TTL as the one graph
+        with this name, replacing the earlier publication and no other graph (#480),
         uploads the logos as assets, and syncs the dataset's service, all with
         this backend's own TriplyDB account and token; the caller never sends
         one. Requires the `lde-author` role. Every attempt writes one log line
@@ -2100,7 +2101,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '502':
-          description: TriplyDB refused the TTL upload; nothing was published.
+          description: >-
+            TriplyDB refused the TTL upload, or the earlier publication could not be replaced.
+            `detail` says what TriplyDB holds now and what to do, when that is not simply the
+            earlier publication.
           content:
             application/problem+json:
               schema:
