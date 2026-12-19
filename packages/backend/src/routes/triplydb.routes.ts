@@ -89,7 +89,8 @@ function publishInputError(body: Record<string, unknown>): string | null {
 /**
  * POST /v1/triplydb/publish
  * Publish a service description as the signed-in lde-author (ttl-editor#234):
- * upload the TTL into its graph, upload the logos, sync the dataset's service.
+ * upload the TTL in place of the service's earlier graph (#480), upload the logos,
+ * sync the dataset's service.
  * The TriplyDB token is the server's; the caller never sends or sees one.
  * Every attempt writes one log line saying who published what, and how it went.
  */

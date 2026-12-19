@@ -41,8 +41,12 @@ const client = createOutboundClient({ timeout: config.triplydb.timeout });
 
 async function send(
   url: string,
-  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string | FormData }
-): Promise<{ ok: boolean; status: number; statusText: string; text: string }> {
+  init: {
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+    headers: Record<string, string>;
+    body?: string | FormData;
+  }
+): Promise<{ ok: boolean; status: number; statusText: string; text: string; link: string }> {
   const response = await client.request<string>({
     url,
     method: init.method,
@@ -57,6 +61,8 @@ async function send(
     status: response.status,
     statusText: response.statusText,
     text: typeof response.data === 'string' ? response.data : '',
+    // Where the next page of a long list is.
+    link: String(response.headers?.link ?? ''),
   };
 }
 
@@ -262,9 +268,201 @@ export function serverConfig(dataset: string): TriplyDBConfig {
   return { ...target, dataset, apiToken: config.triplydb.publish.apiToken };
 }
 
+/** How long an import may take before the publication is reported as unfinished. */
+const IMPORT_TIMEOUT_MS = 60_000;
+const IMPORT_POLL_MS = 1_000;
+/** A TriplyDB id. An empty one would turn "delete this graph" into "delete all graphs". */
+const TRIPLYDB_ID = /^[0-9a-f]{24}$/;
+const MAX_GRAPH_PAGES = 50;
+
+interface GraphRecord {
+  id: string;
+  graphName: string;
+}
+
+const datasetUrl = (dbConfig: TriplyDBConfig) =>
+  `${dbConfig.baseUrl}/datasets/${dbConfig.account}/${dbConfig.dataset}`;
+
+const authorization = (dbConfig: TriplyDBConfig) => ({
+  Authorization: `Bearer ${dbConfig.apiToken}`,
+});
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'unknown error');
+
+/** Every graph of the dataset with its id, following TriplyDB's pages. */
+async function graphRecords(dbConfig: TriplyDBConfig): Promise<GraphRecord[]> {
+  const first = `${datasetUrl(dbConfig)}/graphs`;
+  const records: GraphRecord[] = [];
+  let url: string | undefined = first;
+  for (let page = 0; url; page += 1) {
+    // The token goes along, so a next page must be this same list.
+    if (page === MAX_GRAPH_PAGES || (url !== first && !url.startsWith(`${first}?`))) {
+      throw new Error('the list of graphs could not be read to the end');
+    }
+    const response = await send(url, {
+      method: 'GET',
+      headers: { ...authorization(dbConfig), Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      throw new Error(`listing the graphs failed: ${response.status} ${failureReason(response)}`);
+    }
+    records.push(...(JSON.parse(response.text) as GraphRecord[]));
+    url = /<([^>]+)>\s*;[^,]*rel="?next"?/.exec(response.link)?.[1];
+  }
+  return records;
+}
+
+const graphUrl = (dbConfig: TriplyDBConfig, { id }: GraphRecord) => {
+  if (!TRIPLYDB_ID.test(id)) throw new Error('TriplyDB gave a graph without a valid id');
+  return `${datasetUrl(dbConfig)}/graphs/${id}`;
+};
+
+async function deleteGraph(dbConfig: TriplyDBConfig, graph: GraphRecord): Promise<void> {
+  const response = await send(graphUrl(dbConfig, graph), {
+    method: 'DELETE',
+    headers: authorization(dbConfig),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${failureReason(response)}`);
+}
+
+async function renameGraph(
+  dbConfig: TriplyDBConfig,
+  graph: GraphRecord,
+  graphName: string
+): Promise<void> {
+  const response = await send(graphUrl(dbConfig, graph), {
+    method: 'PATCH',
+    headers: { ...authorization(dbConfig), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ graphName }),
+  });
+  if (!response.ok) throw new Error(`${response.status} ${failureReason(response)}`);
+}
+
+/** Waits until the import is finished, and gives the name of the one graph it made. */
+async function importedGraph(
+  dbConfig: TriplyDBConfig,
+  uploaded: string,
+  graph: string
+): Promise<string> {
+  let jobId: unknown;
+  try {
+    jobId = (JSON.parse(uploaded) as { jobId?: unknown }).jobId;
+  } catch {
+    // Not JSON: no job to follow.
+  }
+  if (typeof jobId !== 'string' || !TRIPLYDB_ID.test(jobId)) {
+    throw new Error('TriplyDB did not say how the upload went. Check the graphs in TriplyDB.');
+  }
+
+  const deadline = Date.now() + IMPORT_TIMEOUT_MS;
+  for (;;) {
+    const response = await send(`${datasetUrl(dbConfig)}/jobs/${jobId}`, {
+      method: 'GET',
+      headers: authorization(dbConfig),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `TriplyDB did not say how the upload went: ${response.status} ${failureReason(response)}. Check the graphs in TriplyDB.`
+      );
+    }
+    const job = JSON.parse(response.text) as {
+      status?: string;
+      error?: { message?: string };
+      graphNames?: string[];
+    };
+    if (job.status === 'error' || job.status === 'canceled') {
+      throw new Error(`TriplyDB upload failed: ${job.error?.message ?? job.status}`);
+    }
+    if (job.status === 'finished') {
+      const names = job.graphNames ?? [];
+      const [name] = names;
+      // The name asked for, or the same with the number TriplyDB adds when it is taken.
+      const ours =
+        name === graph ||
+        (name?.startsWith(`${graph}-`) && /^\d+$/.test(name.slice(graph.length + 1)));
+      if (names.length !== 1 || !ours) {
+        throw new Error('TriplyDB put the upload in another graph. Check the graphs in TriplyDB.');
+      }
+      return name;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(
+        'TriplyDB is still processing the upload. Check the graphs in TriplyDB before publishing again.'
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, IMPORT_POLL_MS));
+  }
+}
+
 /**
- * Upload a TTL file into a graph of the dataset, as a TriplyDB import job.
+ * Gives the new graph the name of the old one, which goes. Until the old graph
+ * is deleted every failure leaves it in place and takes the new one away.
+ */
+async function replaceGraph(
+  dbConfig: TriplyDBConfig,
+  imported: string,
+  graph: string
+): Promise<void> {
+  const twoGraphs = `The dataset now also holds the graph ${imported}; delete it in TriplyDB.`;
+  let records: GraphRecord[];
+  try {
+    records = await graphRecords(dbConfig);
+  } catch (error) {
+    throw new Error(`The earlier publication was not replaced: ${messageOf(error)}. ${twoGraphs}`);
+  }
+  const old = records.find((record) => record.graphName === graph);
+  const fresh = records.find((record) => record.graphName === imported);
+  if (!old || !fresh) {
+    throw new Error(`The earlier publication was not found, so not replaced. ${twoGraphs}`);
+  }
+
+  try {
+    await deleteGraph(dbConfig, old);
+  } catch (error) {
+    // A gateway error can hide a delete that did happen. Taking the new graph
+    // away as well would then leave nothing, so look first.
+    let left: GraphRecord[];
+    try {
+      left = await graphRecords(dbConfig);
+    } catch {
+      throw new Error(
+        `It is unknown whether the earlier publication was deleted: ${messageOf(error)}. Check the graphs ${graph} and ${imported} in TriplyDB.`
+      );
+    }
+    if (left.some((record) => record.id === old.id)) {
+      try {
+        await deleteGraph(dbConfig, fresh);
+      } catch {
+        throw new Error(
+          `The earlier publication could not be deleted: ${messageOf(error)}. ${twoGraphs}`
+        );
+      }
+      throw new Error(
+        `The earlier publication could not be deleted, so nothing was published: ${messageOf(error)}`
+      );
+    }
+  }
+
+  try {
+    await renameGraph(dbConfig, fresh, graph).catch(() => renameGraph(dbConfig, fresh, graph));
+  } catch (error) {
+    throw new Error(
+      `The new publication is in TriplyDB as ${imported}: ${messageOf(error)}. Rename that graph to ${graph}, then publish again.`
+    );
+  }
+}
+
+/** The last publication per graph: two at the same moment would see each other's graphs. */
+const lastPublication = new Map<string, Promise<void>>();
+
+/**
+ * Upload a TTL file as the one graph with this name, replacing the earlier one.
  * The filename gets `.ttl` when it lacks it.
+ *
+ * TriplyDB cannot replace one graph: an upload under a name that is taken gets
+ * `-1`, `-2` and so on, and its overwrite option empties the whole dataset. So
+ * the upload comes first, and only when it is finished the old graph goes and
+ * the new one gets its name (#480).
  */
 export async function uploadTtl(
   dbConfig: TriplyDBConfig,
@@ -272,10 +470,27 @@ export async function uploadTtl(
   filename: string,
   graph: string
 ): Promise<void> {
+  const key = `${datasetUrl(dbConfig)} ${graph}`;
+  const before = lastPublication.get(key) ?? Promise.resolve();
+  const publication = before
+    .catch(() => undefined)
+    .then(() => uploadAndReplace(dbConfig, ttl, filename, graph));
+  lastPublication.set(key, publication);
+  try {
+    await publication;
+  } finally {
+    if (lastPublication.get(key) === publication) lastPublication.delete(key);
+  }
+}
+
+async function uploadAndReplace(
+  dbConfig: TriplyDBConfig,
+  ttl: string,
+  filename: string,
+  graph: string
+): Promise<void> {
   const name = filename.endsWith('.ttl') ? filename : `${filename}.ttl`;
-  const url =
-    `${dbConfig.baseUrl}/datasets/${dbConfig.account}/${dbConfig.dataset}/jobs` +
-    `?defaultGraphName=${encodeURIComponent(graph)}`;
+  const url = `${datasetUrl(dbConfig)}/jobs?defaultGraphName=${encodeURIComponent(graph)}`;
   const form = new FormData();
   form.append('file', new File([ttl], name, { type: 'text/turtle;charset=utf-8' }));
   form.append('defaultGraphName', graph);
@@ -288,6 +503,9 @@ export async function uploadTtl(
   if (!response.ok) {
     throw new Error(`TriplyDB upload failed: ${response.status} ${failureReason(response)}`);
   }
+
+  const imported = await importedGraph(dbConfig, response.text, graph);
+  if (imported !== graph) await replaceGraph(dbConfig, imported, graph);
 }
 
 /** Upload an image, given as a data URL, as an asset of the dataset. */
