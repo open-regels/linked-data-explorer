@@ -32,7 +32,7 @@ inputs:
       With backend 'true': the backend image, ghcr.io/open-regels/lde-backend:<tag>@sha256:<digest>.
       The stable release by default (the compose stack's pin, moved at each release); an acc build
       (sha-<commit>) when unreleased work is needed. A digest is required.
-    default: "ghcr.io/open-regels/lde-backend:2026.12.6@sha256:adec8c1def0732bbb5474967f9ff451a3c6942da536c85888f6515639aadbcd3"
+    default: "ghcr.io/open-regels/lde-backend:2026.12.7@sha256:24c297683c4e10c88d4fabec2c9b6ade60f6557791dec9a6c759aca479d88f15"
   backend-port:
     description: Port for the backend.
     default: "3001"
