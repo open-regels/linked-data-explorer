@@ -31,7 +31,8 @@ name=lde-backend-smoke
 db=lde-backend-smoke-db
 net=lde-backend-smoke
 base=http://127.0.0.1:18081
-postgres=postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+# Docker Hub's image, copied to GHCR with the same digest (#459, scripts/copy-ci-images.sh).
+postgres=ghcr.io/open-regels/postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
 cleanup() {
   docker rm -f "$name" "$db" >/dev/null 2>&1
   docker network rm "$net" >/dev/null 2>&1

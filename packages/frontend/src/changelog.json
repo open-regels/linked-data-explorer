@@ -2,6 +2,219 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.7",
+      "status": "Released",
+      "date": "19 dec 2026",
+      "scope": "backend",
+      "commits": [
+        {
+          "sha": "58d7868",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Publishing a service again replaces its graph instead of adding a second one",
+          "details": [
+            "Publishing a service again from the TTL editor added a second graph in TriplyDB, with -1 or -2 at the end, and left the earlier one. Queries then mixed old and new data, and a service with a version list could not be published a third time without deleting graphs by hand (#480).",
+            "TriplyDB cannot replace one graph: its overwrite option empties the whole dataset. So the backend uploads first, waits until the import has finished, deletes the earlier graph and gives the new one its name. When the upload or the delete fails, the earlier publication stays. No other graph in the dataset is touched.",
+            "The answer of POST /v1/triplydb/publish keeps its shape. A 502 can now also mean that the earlier publication could not be replaced; its detail says what TriplyDB holds and what to do."
+          ]
+        },
+        {
+          "sha": "ba82144",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "prettier updated to ^3.10.2 (E2E workspace, #477)",
+          "details": ["Development dependency only; no runtime effect."]
+        },
+        {
+          "sha": "927efe2",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "prettier updated to ^3.10.2 (DSO map site, #476)",
+          "details": ["Development dependency only; no runtime effect."]
+        },
+        {
+          "sha": "f35a818",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "tar is raised to 8.1.2, with a complete lockfile",
+          "details": [
+            "The tar override under libxmljs2 > node-gyp goes from ^8.0.5 to ^8.1.2. Renovate's own pull request for it (#462) dropped tar from the lockfile, so the lockfile review refused it; this is the same override with the lockfile updated by npm update tar --package-lock-only, and nothing else in it changes (#475).",
+            "On a workstation, run npm ci once, because the lockfile changed."
+          ]
+        },
+        {
+          "sha": "6a80412",
+          "author": "renovate[bot]",
+          "type": "fix",
+          "subject": "Backend dependencies updated: axios ^1.22.0 and prettier ^3.10.2 (#458)",
+          "details": [
+            "axios, the backend's HTTP client, goes from ^1.21.1 to ^1.22.0. prettier is a development dependency."
+          ]
+        },
+        {
+          "sha": "57ffcba",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "concurrently updated to ^10.1.0 (#449)",
+          "details": ["Development dependency only; no runtime effect."]
+        },
+        {
+          "sha": "b318d1d",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The cooldown example in .npmrc is no longer read as the setting",
+          "details": [
+            "Semgrep's rule npm-missing-minimum-release-age also matches comments, so the example for an urgent security fix was reported as a cooldown of zero days. The example is now written with a space, which npm reads the same way. The setting itself is 14 days and does not change (#474)."
+          ]
+        },
+        {
+          "sha": "8dbfd53",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "RipR24 is deployed with the E2E fixtures",
+          "details": [
+            "The E2E fixture bundle now deploys RipR24Process for Flevoland: its BPMN, 18 forms and 7 documents, copied unchanged from the example. The parity test keeps the copy byte-identical.",
+            "The RONL Business API's ProcessView spec needs a process with a parallel split, and skipped in its E2E gate because RipR24 was missing (ronl-business-api#560). Every consumer of the bundle now deploys one more process."
+          ]
+        },
+        {
+          "sha": "7da2d29",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The stack action can mount a consumer's Keycloak themes",
+          "details": [
+            "The stack action gains an optional themes input: a folder in the consumer's workspace, one subfolder per theme, mounted read-only in Keycloak. The consumer's realm selects a theme with loginTheme. A folder that does not exist fails the step, naming it. Without the input, Keycloak serves its own themes, as before.",
+            "The RONL Business API's E2E gate uses it to scan its own login pages for accessibility (ronl-business-api#265)."
+          ]
+        },
+        {
+          "sha": "114e5f8",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The stack action can import a consumer's realm",
+          "details": [
+            "A new optional input, realm, names a realm export called ronl in the consumer's workspace. Keycloak imports that realm with this repository's CI parts added: the clients linked-data-explorer, ttl-editor and lde-e2e, the role lde-author and the user lde-e2e. Each added client carries its own mappers for realm_access.roles, preferred_username and name, because a realm that defines its own client scopes gets none of Keycloak's defaults.",
+            "The step refuses, naming the cause, a file it cannot read or parse, a realm not named ronl, and a realm that already has one of the parts it adds. Without the input nothing changes for existing consumers. Made for the RONL Business API's E2E gate (ronl-business-api#265)."
+          ]
+        },
+        {
+          "sha": "7548499",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The compose stack runs the TTL editor of v2026.12.4",
+          "details": [
+            "TTL_EDITOR_IMAGE in deploy/compose/.env.example pins ttl-editor 2026.12.4 by tag and digest. Organisations that copied the file earlier keep their own pins; the guide's \"Upgrading\" section says how to move them."
+          ]
+        },
+        {
+          "sha": "75e6266",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The pipeline register no longer promises an admin bypass on the acc gate",
+          "details": [
+            "The acc supply-chain gate has no bypass actors, so a check that wrongly blocks pull requests has to come off the ruleset. SECURITY-PIPELINE.md said an admin could bypass a single merge; it now says what is true (#460)."
+          ]
+        },
+        {
+          "sha": "7cf1a24",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "TTL editor journeys is recorded as a required check on acc",
+          "details": [
+            "Since 17 December 2026 a pull request that breaks one of the TTL editor's calls can no longer merge. SECURITY-PIPELINE.md and the job's comment say so, and describe the order for a deliberate breaking change: an editor commit that handles it comes first, and the pull request here moves the TTL pin to it (#460)."
+          ]
+        },
+        {
+          "sha": "9e09998",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The pipeline register names the right guard for the TTL editor journeys",
+          "details": [
+            "The job's comment and SECURITY-PIPELINE.md now credit the editor's preflight with refusing services off the runner, instead of the guard's self-test, and the register keeps the paragraph about E2E's own checkout separate (#460)."
+          ]
+        },
+        {
+          "sha": "cc247ed",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The TTL editor's journeys run against each pull request's backend",
+          "details": [
+            "A new CI job, TTL editor journeys, runs the TTL editor's DMN journeys (validate, deploy, evaluate, sign-in) against the pull request's own backend, with the editor checked out read-only at a pinned commit. The job has no secrets. On failure it uploads the editor's report as ttl-e2e-report, with the backend's and the services' logs.",
+            "The TTL editor tests against LDE's stable backend on purpose, so a change here that broke one of its calls used to reach neither repository's CI until after the release that shipped it. It now fails the pull request that makes the change (#460)."
+          ]
+        },
+        {
+          "sha": "70f37af",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The stack action starts the backend image only after its check says ok",
+          "details": [
+            "The image check could pass without checking when the action's path ran through a symlink, and the action would then have started any image. The check now prints ok, and the action refuses to start the image without it.",
+            "The action's README now says which environment the backend container sees: backend-env.json, the per-run settings and the image's defaults, not the job's environment (#425)."
+          ]
+        },
+        {
+          "sha": "1870ab7",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The stack action prints the backend's log when it stops before it is ready",
+          "details": [
+            "A backend container that stopped at start-up failed the wait quickly, but its own error showed nowhere. wait-for.sh now prints the container's last 200 lines on an early exit too, as it did on a timeout (#425)."
+          ]
+        },
+        {
+          "sha": "f1e2ccc",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The stack action starts the backend from its published image",
+          "details": [
+            "With backend: 'true' the stack action starts the published backend image as the container lde-backend, instead of building the backend from source. The new input backend-image defaults to the stable release, pinned by version and digest; a consumer that needs unreleased work names an acc build. A tag without a digest, or any other image, is refused before anything starts.",
+            "For consumers: Node 24 is no longer needed for the backend, and the URLs, credentials and backend-log are unchanged. A cleanup step that kills the backend process must remove the container lde-backend instead.",
+            "For releases: the action's default and the compose pin must be equal, and a support test fails when they differ (#425)."
+          ]
+        },
+        {
+          "sha": "4ecf30a",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "CI starts Operaton and Postgres from copies on GHCR",
+          "details": [
+            "The stack action and the backend smoke test pull ghcr.io/open-regels/operaton and ghcr.io/open-regels/postgres: public, byte-for-byte copies of the Docker Hub images with the same digests. mirror.gcr.io holds no copy of Operaton and refused it under a quota of its own.",
+            "scripts/copy-ci-images.sh makes the copies and checks each digest. Someone with a token that can write packages runs it again whenever these pins move (#459)."
+          ]
+        },
+        {
+          "sha": "8966719",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "CI no longer pulls its images from Docker Hub directly",
+          "details": [
+            "Docker Hub refuses the hosted runners' anonymous pulls at times, which stopped image builds and stack jobs before any changed step ran. The image builds now go through mirror.gcr.io, Google's mirror of Docker Hub, with the same digests, and BuildKit is pinned to v0.35.2 by digest. A support test fails when an image the stack action or the smoke test starts names Docker Hub again.",
+            "deploy/compose is unchanged: it is what an organisation runs, not CI (#459)."
+          ]
+        },
+        {
+          "sha": "25b2bd3",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The compose stack runs the TTL editor of v2026.12.3",
+          "details": [
+            "TTL_EDITOR_IMAGE in deploy/compose/.env.example moved from an acc build to the released ttl-editor 2026.12.3; the pin of v2026.12.4 above replaces it."
+          ]
+        },
+        {
+          "sha": "0e4a7f7",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The compose stack runs the released LDE images of v2026.12.6",
+          "details": [
+            "deploy/compose/.env.example pins lde-backend and lde-frontend 2026.12.6 by tag and digest instead of acc builds. Organisations that copied the file earlier keep their own pins."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.6",
       "status": "Released",
       "date": "16 dec 2026",

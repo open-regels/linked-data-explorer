@@ -1,6 +1,7 @@
 [
   { "examples": "flevoland/rip-phase-21", "fixtures": "flevoland" },
   { "examples": "flevoland/rip-phase-22", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-24", "fixtures": "flevoland" },
   { "examples": "heusden/swimlanes-for-rba", "fixtures": "heusden" },
   {
     "examples": "heusden",

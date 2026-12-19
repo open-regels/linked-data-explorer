@@ -61,11 +61,25 @@ through the action's input (see §4).
 three containers for `e2e.yml` and for other repositories' CI, each pinned by
 digest with its version in the tag:
 
-| Image                            | Pinned at                                                                 | Where                  |
-| -------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
-| `operaton/operaton:2.1.5`        | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
-| `quay.io/keycloak/keycloak:23.0` | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
-| `postgres:16-alpine`             | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
+| Image                                    | Pinned at                                                                 | Where                  |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
+| `ghcr.io/open-regels/operaton:2.1.5`     | `sha256:ed5d68637e2024dee93c3de19472d3ba4e835073c7c8d66f2bd3f36c15616892` | `lde-stack/action.yml` |
+| `quay.io/keycloak/keycloak:23.0`         | `sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8` | `lde-stack/action.yml` |
+| `ghcr.io/open-regels/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `lde-stack/action.yml` |
+
+Operaton and Postgres are Docker Hub's images, copied byte for byte to
+`ghcr.io/open-regels` with the same digest (#459): Docker Hub refuses the hosted
+runners' anonymous pulls at times (`toomanyrequests`), which stopped every run
+of the action, here and in its consumers. Google's mirror `mirror.gcr.io` was
+tried first, but it fetches an image it does not hold (Operaton) from Docker
+Hub too, under a quota of its own, and refused as well. `scripts/copy-ci-images.sh`
+makes the copies with `crane` (pinned by digest) and checks each digest; the
+owner runs it with a token that can write packages, again whenever these pins
+move. Both packages are public. A support test
+(`packages/e2e/support/registry.test.ts`) fails when an image the action or the
+smoke test starts names Docker Hub again. A mirror rather than a Docker Hub
+login: a login needs a token secret in every repository that pulls, the action
+cannot log in for its consumers, and pull requests from forks get no secrets.
 
 All three are the digests `ronl-business-api`'s `docker-compose.yml` runs
 (`ronl-operaton`, its Keycloak and `ronl-postgres`), so CI and a local run use
@@ -82,10 +96,18 @@ other action, so it adds nothing there.
 `main`, with a BuildKit SBOM and a signed build-provenance attestation
 (`actions/attest-build-provenance`). Two more pins come with it:
 
-| Image                | Pinned at                                                                 | Where                                                                      | Maintained by                   |
-| -------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
-| `node:24.23.0-slim`  | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `packages/backend/Dockerfile`, `packages/frontend/Dockerfile`, both stages | Renovate (`dockerfile` manager) |
-| `postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `scripts/smoke-backend.sh`, the backend smoke test                         | by hand, with `lde-stack`'s     |
+| Image                                    | Pinned at                                                                 | Where                                                                      | Maintained by                   |
+| ---------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| `node:24.23.0-slim`                      | `sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | `packages/backend/Dockerfile`, `packages/frontend/Dockerfile`, both stages | Renovate (`dockerfile` manager) |
+| `ghcr.io/open-regels/postgres:16-alpine` | `sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea` | `scripts/smoke-backend.sh`, the backend smoke test                         | by hand, with `lde-stack`'s     |
+| `mirror.gcr.io/moby/buildkit:v0.35.2`    | `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` | `images.yml`, both `setup-buildx-action` steps (`driver-opts`)             | by hand                         |
+
+BuildKit's own image is pinned by digest instead of the floating
+`buildx-stable-1` tag, and taken from the mirror. Its configuration
+(`buildkitd-config-inline`) sends the Dockerfiles' Docker Hub pulls, the `node`
+base image, to `mirror.gcr.io` first, falling back to Docker Hub; the
+Dockerfiles keep their Docker Hub names, so Renovate still finds `node`
+updates (the mirror lists no tags) (#459).
 
 The base image is `ttl-editor`'s too, so the three published images share one
 base; its version matches `.nvmrc`. The smoke test's PostgreSQL is the same
@@ -298,16 +320,44 @@ and no host off the runner, so a run never writes to a development or
 production library.
 
 Since #425 a second job, `Stack action (backend)`, runs the action as the
-TTL editor and RBA will: with the backend built from the commit, then an
-author's deploy and evaluate against it. Same permissions (`contents: read`),
+TTL editor and RBA will: with the backend, then an author's deploy and
+evaluate against it. Same permissions (`contents: read`),
 no secrets. It is not a required check: it guards the action for its
 consumers, and `E2E` already covers the services. A consumer pins the action
-by commit SHA, which also fixes the backend it builds.
+by commit SHA, which also fixes the backend it starts: the image
+`backend-image` names, by default `ghcr.io/open-regels/lde-backend` at the
+stable release, by version and digest, signed with build provenance like every
+image this repository publishes. It is the same pin as `LDE_BACKEND_IMAGE` in
+`deploy/compose/.env.example`; a support test fails when the two differ, and
+`/bump-release` step 8 moves both. An `acc` build can be named instead, by
+digest; the action refuses a tag without one, or another image. Nothing is
+built in the consumer's job.
 
-The job checks out `open-regels/ttl-editor` at a pinned commit, read-only
+`E2E` checks out `open-regels/ttl-editor` at a pinned commit, read-only
 (`persist-credentials: false`), for the one decision `e2e:deploy-fixtures`
 reads from it. A pinned commit, not a branch: a ttl-editor change reaches
 this job only through a pull request here that moves the commit.
+
+Since #460 a third job, `TTL editor journeys`, runs the TTL editor's own DMN
+journeys (validate, deploy, evaluate, sign-in) against this pull request's
+backend, so an LDE change that breaks one of the editor's calls fails here
+rather than after a release. The editor is checked out read-only
+(`persist-credentials: false`) at a full commit SHA on its `acc`, moved by hand
+with a pull request here, like `E2E`'s TTL checkout; its `npm ci` installs from
+its own lockfile. The action starts only the services; the backend is built
+from this checkout and started by `scripts/start-ci-backend.sh` with the
+action's settings (a support test keeps their names equal). The editor's own
+preflight (`e2e/stack.js`, with `ciProblems` from `e2e/localGuard.mjs`)
+refuses any service off the runner before each stack journey;
+`e2e/localGuard.check.mjs` first runs the guard's self-test. Same permissions
+(`contents: read`) and no secrets. It is a required check in the "acc
+supply-chain gate" ruleset since 17 December 2026 (owner's decision), next to
+`E2E`: an LDE change that breaks the editor cannot merge. A deliberate breaking
+change then needs an editor commit that handles it first (tested against an
+`acc` backend image), and the pull request here moves the TTL pin to it. If the
+job proves flaky, it comes off the ruleset: the ruleset has no bypass actors, so
+there is no override for a single merge (see "`bypass_actors` is empty on both"
+below).
 
 ## Dependency audit, daily
 

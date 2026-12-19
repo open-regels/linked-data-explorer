@@ -128,6 +128,40 @@
       "source": "authored in examples/organizations/flevoland/rip-phase-22/ from rip-phases-left/R2 Planvoorbereiding/R2_2 - VO.pdf (rev. 21-11-2024)"
     },
     {
+      "processDefinitionKey": "RipR24Process",
+      "bpmn": "RipR24Process.bpmn",
+      "forms": [
+        "rip-aanpassen-do.form",
+        "rip-aanvullende-conditionerende-onderzoeken.form",
+        "rip-accorderen-beschikbaar-krediet.form",
+        "rip-accorderen-projectplan-do.form",
+        "rip-beoordelen-ils.form",
+        "rip-besluiten-projectkrediet-do.form",
+        "rip-bespreken-concept-do.form",
+        "rip-concept-do.form",
+        "rip-definitief-do.form",
+        "rip-definitieve-do-raming.form",
+        "rip-inventariseren-vergunningen.form",
+        "rip-invullen-ils.form",
+        "rip-memo-projectkrediet-do.form",
+        "rip-ontvangen-beoordeelde-ils.form",
+        "rip-opdracht-extern-ib.form",
+        "rip-opstellen-projectraming-do.form",
+        "rip-toetsen-aanpassingen.form",
+        "rip-verwerken-projectraming-do.form"
+      ],
+      "documents": [
+        "rip-besluit-projectkrediet-do.document",
+        "rip-bevindingenformulier-do.document",
+        "rip-concept-do-dossier.document",
+        "rip-do-raming.document",
+        "rip-memo-projectkrediet-do.document",
+        "rip-projectplan-do.document",
+        "rip-vergunningenscan.document"
+      ],
+      "source": "authored in examples/organizations/flevoland/rip-phase-24/ (BPMN + 18 forms + 7 documents); added for RBA's ProcessView spec, which needs a parallel split (ronl-business-api#560)"
+    },
+    {
       "processDefinitionKey": "ThuisbatterijSubsidieAanvraagProcess",
       "bpmn": "ThuisbatterijSubsidieAanvraagProcess.bpmn",
       "forms": [

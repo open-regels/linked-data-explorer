@@ -442,7 +442,11 @@ docker buildx imagetools inspect ghcr.io/open-regels/lde-backend:<version>
 docker buildx imagetools inspect ghcr.io/open-regels/lde-frontend:<version>
 ```
 
-Set each line to `<image>:<version>@sha256:<digest>`. `TTL_EDITOR_IMAGE` comes
+Set each line to `<image>:<version>@sha256:<digest>`, and set the same
+`lde-backend` value as the `default:` of `backend-image` in
+`.github/actions/lde-stack/action.yml`: consumers of the stack action start
+that backend, and a support test (`stack-action.test.ts`) fails when the two
+pins differ. `TTL_EDITOR_IMAGE` comes
 from `ttl-editor`'s own promotion: wait for its publish run, read
 `ghcr.io/open-regels/ttl-editor:<ttl version>` the same way, or leave that line
 as it is when the TTL editor was not released. `acc` changes only through a
