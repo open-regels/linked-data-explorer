@@ -630,9 +630,12 @@ describe('readConfigProblem (LDE #335)', () => {
 
 describe('uploadTtl (ttl-editor#234)', () => {
   const GRAPH = 'https://regels.overheid.nl/graphs/svb/aow';
+  // The upload's answer and its finished job. What follows for a graph that
+  // exists already is in triplydb.replaceGraph.test.ts.
+  const FINISHED = { jobId: '6b26629e4add742a20c1f9d2', status: 'finished', graphNames: [GRAPH] };
 
   test('POSTs the TTL as a multipart job into the given graph, with the token', async () => {
-    mockRequest.mockResolvedValue(reply(200, '{}'));
+    mockRequest.mockResolvedValue(reply(200, FINISHED));
 
     await uploadTtl(CONFIG, '@prefix x: <http://x/> .', 'aow', GRAPH);
 
@@ -653,7 +656,7 @@ describe('uploadTtl (ttl-editor#234)', () => {
   });
 
   test('keeps a filename that already ends in .ttl', async () => {
-    mockRequest.mockResolvedValue(reply(200, '{}'));
+    mockRequest.mockResolvedValue(reply(200, FINISHED));
 
     await uploadTtl(CONFIG, 'x', 'aow.ttl', GRAPH);
 
