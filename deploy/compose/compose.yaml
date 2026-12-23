@@ -298,7 +298,8 @@ services:
 
   # Refuses to start RBA while one of its settings is missing, a placeholder or
   # unresolvable. ANTHROPIC_API_KEY: a server (an https:// RBA_URL,
-  # compose.https.yaml, or RBA_DEPLOYMENT_ENV=production) needs a real key and
+  # compose.https.yaml, an HTTP_BIND other than the loopback address, or
+  # RBA_DEPLOYMENT_ENV=production) needs a real key and
   # refuses the LLM stub; the local trial may run the stub without a key
   # (RBA_LLM_STUB_ENABLED=true, RBA_DEPLOYMENT_ENV=trial, ANTHROPIC_API_KEY
   # empty). It only looks host names up; it connects to nothing. With own it
@@ -327,9 +328,28 @@ services:
           https://*) host_port=$${RBA_URL#https://} ;;
           *) host_port= ;;
         esac
+        # As keycloak/rba-realm.sh checks it: an origin, in lower case, with
+        # a port of 1 to 5 digits if any. Change both together.
         case $$host_port in
           '' | [:.-]* | *: | *[!]A-Za-z0-9.:[-]*)
             no "set RBA_URL in .env to an origin, http(s)://host[:port] with no path or trailing slash (got '$$RBA_URL')" ;;
+          *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
+            no "set RBA_URL in .env in lower case: Keycloak and CORS compare origins exactly (got '$$RBA_URL')" ;;
+          *)
+            case $$host_port in
+              \[*\]*) port_part=$${host_port#*\]} ;;
+              *:*) port_part=:$${host_port#*:} ;;
+              *) port_part= ;;
+            esac
+            case $$port_part in
+              '') ;;
+              :*)
+                case $${port_part#:} in
+                  '' | *[!0-9]* | ??????*)
+                    no "set RBA_URL in .env with a port of 1 to 5 digits after the host, if any (got '$$RBA_URL')" ;;
+                esac ;;
+              *) no "set RBA_URL in .env to an origin, http(s)://host[:port] with no path or trailing slash (got '$$RBA_URL')" ;;
+            esac ;;
         esac
 
         if placeholder "$$RBA_DB_PASSWORD"; then
@@ -338,6 +358,11 @@ services:
 
         server=
         case $$RBA_URL in https://*) server="RBA_URL is https://" ;; esac
+        # Caddy's port published beyond this machine: reachable by others.
+        case $$HTTP_BIND in
+          127.0.0.1 | ::1 | \[::1\] | localhost) ;;
+          *) server="HTTP_BIND is $$HTTP_BIND" ;;
+        esac
         [ "$$RBA_ON_SERVER" = true ] && server="compose.https.yaml is in use"
         case $$(lower "$$RBA_DEPLOYMENT_ENV") in
           prod | production) server="RBA_DEPLOYMENT_ENV is $$RBA_DEPLOYMENT_ENV" ;;
@@ -380,6 +405,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       RBA_LLM_STUB_ENABLED: ${RBA_LLM_STUB_ENABLED:-false}
       RBA_DEPLOYMENT_ENV: ${RBA_DEPLOYMENT_ENV:-production}
+      # Caddy's address, as its ports mapping above reads it.
+      HTTP_BIND: ${HTTP_BIND:-127.0.0.1}
       # compose.https.yaml sets it to true: that is a server.
       RBA_ON_SERVER: "false"
     depends_on:
@@ -405,14 +432,19 @@ services:
       - sh
       - -c
       - |
+        case $$OWN_CONTAINER in
+          -*) echo "rba-database: cannot tell whether this stack runs its own PostgreSQL: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
         if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
-          echo "rba-database: skipped, this stack runs no PostgreSQL of its own (no --profile own); RBA_DATABASE_URL must name a database that exists"
+          echo "rba-database: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no PostgreSQL of its own (no --profile own); RBA_DATABASE_URL must name a database that exists"
           exit 0
         fi
         exec sh /rba-database.sh
     volumes:
       - ./postgres/rba-database.sh:/rba-database.sh:ro
     environment:
+      # Compose's default container name, <project>-<service>-1. The probe
+      # breaks if the service postgres gets a container_name, or is scaled.
       OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-postgres-1
       PGHOST: postgres
       PGUSER: postgres
@@ -439,14 +471,19 @@ services:
       - sh
       - -c
       - |
+        case $$OWN_CONTAINER in
+          -*) echo "rba-realm: cannot tell whether this stack runs its own Keycloak: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
         if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
-          echo "rba-realm: skipped, this stack runs no Keycloak of its own (no --profile own); add RBA's client to your realm yourself (see the guide)"
+          echo "rba-realm: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no Keycloak of its own (no --profile own); add RBA's client to your realm yourself (see the guide)"
           exit 0
         fi
         exec sh /rba-realm.sh
     volumes:
       - ./keycloak/rba-realm.sh:/rba-realm.sh:ro
     environment:
+      # Compose's default container name, <project>-<service>-1. The probe
+      # breaks if the service keycloak gets a container_name, or is scaled.
       OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-keycloak-1
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
@@ -499,6 +536,9 @@ services:
       DOCCLE_STUB_MODE: "true"
       MCP_ENABLED: "false"
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Console only: its rotating files under /app/logs would grow in the
+      # container's writable layer and be lost on every recreate.
+      LOG_FILE_ENABLED: "false"
     healthcheck:
       # Liveness only: /v1/health also probes Keycloak, Operaton and outside
       # services, and answers 503 while one of them is down.

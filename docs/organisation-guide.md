@@ -121,8 +121,13 @@ The LDE and the editor:
 cd deploy/compose
 cp .env.example .env
 # Replace every change-me-... value, for example with: openssl rand -hex 24
-docker compose --profile own up -d --wait
+docker compose --profile own up -d
+docker compose --profile own ps -a
 ```
+
+No `--wait`: on a stack that has run before, it can report the one-shot
+`operaton-accounts`, which has exited, as a failure; `ps -a` shows it as
+`Exited (0)`.
 
 The profile `own` adds a Keycloak, an Operaton and a PostgreSQL. They are for
 evaluation (see [Before production](#before-production)). The stack refuses to
@@ -160,8 +165,9 @@ docker compose --profile own --profile rba up -d
 docker compose --profile own --profile rba ps -a
 ```
 
-Leave out `--wait` here: it reports the one-shots that have exited as a
-failure. `ps -a` shows them as `Exited (0)` once they are done, and the other
+Leave out `--wait` here: on a stack that has run before, it can report a
+one-shot that has exited (`operaton-accounts`, and with `rba` the `rba-` ones) as
+a failure. `ps -a` shows them as `Exited (0)` once they are done, and the other
 containers as running (`rba-backend` turns healthy about a minute after the
 start). If `rba-preflight` exited 1, `docker compose logs rba-preflight` names
 each setting it refused and why.
@@ -174,7 +180,8 @@ in [RBA: tenants and a first process](#rba-tenants-and-a-first-process).
 Tired of typing the profiles? Put `COMPOSE_PROFILES=own,rba` in `.env` and leave
 out the `--profile` options. Stop with
 `docker compose --profile own --profile rba down`; add `-v` to delete the data
-as well.
+as well. Leave out `--profile rba` and `down` stops the rest but leaves RBA's
+containers running, and the network with them.
 
 ### Another port
 
@@ -240,8 +247,13 @@ answers 502), by the LDE backend (it accepts browser calls from that origin, see
 `ronl-business-api`. Unset, it is `http://rba.localhost`.
 
 - **On a server, set `RBA_URL` before Keycloak's first start**, to the origin
-  RBA will have, even if you switch RBA on later or never: the realm and the LDE
-  backend's CORS then name your origin, not `http://rba.localhost`.
+  RBA will have, even if you switch RBA on later: the realm and the LDE
+  backend's CORS then name your origin, not `http://rba.localhost`. If you will
+  never run RBA, leaving the default is harmless.
+- **With `compose.https.yaml`, an `https://` `RBA_URL` is a site Caddy requests
+  a certificate for**, whether RBA runs or not. Point its DNS name at the server
+  as for the other sites, or leave `RBA_URL` at its default; otherwise Caddy
+  keeps retrying the certificate request.
 - **Changed later**, the one-shot `rba-realm` (profiles `own` and `rba`) adds the
   new origin to the client's redirect URIs, web origins and post-logout redirect
   URIs on the next start. It never removes one, so the old origin stays allowed
@@ -381,9 +393,16 @@ would have created:
     quay.io/keycloak/keycloak:23.0@sha256:<the digest in compose.yaml> /rba-realm.sh
   ```
 
+  It talks to that Keycloak's `master` realm and admin API (`/realms/master`
+  and `/admin`), so run it where those are reachable: from an address your
+  Keycloak's own admin allowlist lets in (a proxy rule in front of it, or
+  `ADMIN_ALLOW` for a Keycloak behind this stack's Caddy). Refused there, it
+  cannot sign in and stops.
+
   `read -rs` keeps the password out of your shell history. Inside the container
   the script hands it to `kcadm.sh` on its command line while it signs in:
-  Keycloak 23's `kcadm.sh` reads it from nowhere else.
+  Keycloak 23's `kcadm.sh` has no environment variable or file for it (its
+  interactive prompt hung when fed the password on stdin).
 
   The script works on the realm `ronl` only. Another realm, or no admin account
   in `master` to lend it: create the same items by hand, as listed in
@@ -422,7 +441,8 @@ Other client IDs? Set `LDE_KEYCLOAK_CLIENT_ID`, `EDITOR_KEYCLOAK_CLIENT_ID` and
 
 The `own` profile imports the realm on Keycloak's first start only. Changed a URL
 later? Change the client in the admin console, or start over with
-`docker compose --profile own down -v` (which deletes all data). For `RBA_URL`,
+`docker compose --profile own down -v` (which deletes all data; add
+`--profile rba` if you started it). For `RBA_URL`,
 see [RBA_URL before the first start](#rba_url-before-the-first-start).
 
 ### RBA's client and roles
@@ -578,13 +598,20 @@ library ("Procesbibliotheek") lists the processes deployed through the LDE for
 the Caseworker board, and is empty in a fresh stack. The use cases section
 answers that it is not configured.
 
-**A citizen** of `flevoland` is offered RBA's citizen services only for the fixed
-set of processes RBA knows, once such a process is deployed for their tenant. A
-fresh stack offers none.
+**A citizen** of `flevoland` is offered only RBA's citizen services, a fixed set
+of process keys, and only once such a process is deployed. Three of them
+(`AwbShellProcess`, `ThuisbatterijSubsidieAanvraagProcess` and
+`HeusdenpasAanvraagProcess`) are offered once deployed under the citizen's own
+tenant. `AwbZorgtoeslagProcess` is cross-tenant: it is offered to citizens of
+every tenant once it is deployed under exactly one tenant (under several, it is
+not offered). A fresh stack has none of them deployed, so it offers none.
 
 ### A first process
 
-The shortest path we have proven:
+The shortest path we have proven, through the LDE's deploy API
+(`POST <LDE_URL>/v1/dmns/process/deploy` with `organization` set to the tenant
+and `boardOwner` set to `caseworker`). The Modeler's deploy dialog sets the same
+fields, but this path was not clicked through in the browser:
 
 1. **Deploy from the LDE.** Sign in to the explorer as a user with `lde-author`,
    and open the BPMN Modeler. Give the process:
@@ -632,7 +659,9 @@ things the stack works around:
   part reads news, messages, products and the rule catalogue from outside
   sources, and the public-affairs monitoring reads EU and Tweede Kamer sources;
   the browser loads fonts from Google Fonts. With restricted egress, health
-  reports `brp` as down and the public part stays empty. With a real key, the
+  reports `brp` as down, and the public part's outside-sourced lists (news,
+  messages, products and services, the rule catalogue) stay empty; its
+  Procesbibliotheek is fed by the LDE inside the stack. With a real key, the
   assistant sends what users ask it to Anthropic.
 - **The public process library is not per tenant.** It lists every Caseworker
   board process deployed through this stack's LDE, whatever organisation it was
@@ -711,7 +740,8 @@ set, so they stay off. The stack does not set any of them up; RBA's
 `RBA_DATABASE_URL`, `KEYCLOAK_URL` or `OPERATON_BASE_URL` does not resolve, or
 `ANTHROPIC_API_KEY` breaks this rule:
 
-- **On a server** (an `https://` `RBA_URL`, `compose.https.yaml`, or
+- **On a server** (an `https://` `RBA_URL`, `compose.https.yaml`, an
+  `HTTP_BIND` other than `127.0.0.1`, `::1` or `localhost`, or
   `RBA_DEPLOYMENT_ENV` `production` or `prod`): a real key is required, and
   `RBA_LLM_STUB_ENABLED=true` is refused.
 - **On a local trial**: either a real key, or the trial set-up of
@@ -753,6 +783,9 @@ The LDE backend also writes `logs/combined.log` and `logs/error.log`, which neve
 rotate. The compose file keeps them in a 64 MB in-memory filesystem; they are
 lost on a restart, and the backend keeps serving when it is full. Use the
 console output.
+
+RBA's backend writes no log files here: the compose file sets its
+`LOG_FILE_ENABLED` to `false`, so its console output is its only log.
 
 The one-shots log what they did and exit:
 `docker compose --profile own --profile rba logs rba-preflight rba-database rba-realm`

@@ -28,11 +28,13 @@ Needs Docker with Compose v2.20 or later, and port 80 free (or another port, see
 cd deploy/compose
 cp .env.example .env
 # Replace every change-me-... value in .env, for example with: openssl rand -hex 24
-docker compose --profile own up -d --wait
+docker compose --profile own up -d
+docker compose --profile own ps -a
 ```
 
-The profile `own` adds a local Keycloak, Operaton and PostgreSQL, for evaluation.
-Then open:
+(no `--wait`: on a stack that has run before, it can count the one-shot
+`operaton-accounts`, which has exited, as a failure). The profile `own` adds a
+local Keycloak, Operaton and PostgreSQL, for evaluation. Then open:
 
 - <http://lde.localhost>: the Linked Data Explorer (its API under `/v1` and `/v2`);
 - <http://editor.localhost>: the TTL editor;
@@ -42,7 +44,8 @@ Then open:
 The realm has no users. To sign in, create one and give it the realm role
 `lde-author`: see "Users and the role lde-author" in the guide.
 
-Stop with `docker compose --profile own down`; add `-v` to delete the data as well.
+Stop with `docker compose --profile own down` (add `--profile rba` if you started
+it, or RBA's containers keep running); add `-v` to delete the data as well.
 
 ### With the RONL Business API
 
@@ -56,8 +59,8 @@ docker compose --profile own --profile rba up -d
 docker compose --profile own --profile rba ps -a
 ```
 
-(no `--wait`: it counts the one-shots that have exited as a failure). Then open
-<http://rba.localhost> too. An RBA user needs the role `caseworker` or `citizen`
+(no `--wait`: on a stack that has run before, it can count a one-shot that has
+exited as a failure). Then open <http://rba.localhost> too. An RBA user needs the role `caseworker` or `citizen`
 and a `municipality` that is one of RBA's tenants, such as `flevoland`: see "RBA
 users: caseworkers and citizens" and "RBA: tenants and a first process" in the
 guide. Stop with `docker compose --profile own --profile rba down`.

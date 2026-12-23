@@ -25,8 +25,8 @@
 # never block `docker compose up`.
 #
 # The admin password is passed as --password, so it is on kcadm's command line
-# while the sign-in runs. Keycloak 23's kcadm reads it from no environment
-# variable or file, and piping it to its prompt on stdin hung at random (the
+# while the sign-in runs. Keycloak 23's kcadm has no environment variable or
+# file for it, and piping it to its prompt on stdin hung at random (the
 # prompt sometimes never saw the line). This is a short-lived one-shot on the
 # stack's internal network, signing in to the stack's own Keycloak.
 
@@ -38,15 +38,22 @@ set -eu
 KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
 KCADM=${KCADM:-/opt/keycloak/bin/kcadm.sh}
 KCADM_TIMEOUT=${KCADM_TIMEOUT:-60}
-case $KCADM_TIMEOUT in '' | *[!0-9]*) echo "rba-realm: KCADM_TIMEOUT must be a number of seconds" >&2; exit 1 ;; esac
 REALM=ronl
 CLIENT=ronl-business-api
 
 die() { echo "rba-realm: $1" >&2; exit 1; }
 
-# An origin only: http(s)://host[:port], with no path (not even a trailing
-# slash), user info, query, fragment or wildcard. It goes into the client's
-# redirect URIs as "$RBA_URL/*".
+# 0 would switch the bound off (timeout 0 never ends the call).
+case $KCADM_TIMEOUT in
+  '' | *[!0-9]*) die "KCADM_TIMEOUT must be a whole number of seconds, got '$KCADM_TIMEOUT'" ;;
+  *[!0]*) ;;
+  *) die "KCADM_TIMEOUT must be at least 1 second (0 would switch the bound off), got '$KCADM_TIMEOUT'" ;;
+esac
+
+# An origin only: http(s)://host[:port], in lower case, with no path (not even
+# a trailing slash), user info, query, fragment or wildcard, and a port of 1 to
+# 5 digits if any. It goes into the client's redirect URIs as "$RBA_URL/*".
+# rba-preflight in compose.yaml checks it the same way: change both together.
 case $RBA_URL in
   http://*) host_port=${RBA_URL#http://} ;;
   https://*) host_port=${RBA_URL#https://} ;;
@@ -55,19 +62,37 @@ esac
 case $host_port in
   '' | [:.-]* | *: | *[!]A-Za-z0-9.:[-]*)
     die "RBA_URL must be an origin, http(s)://host[:port] with no path or trailing slash, got '$RBA_URL'" ;;
+  *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
+    die "RBA_URL must be in lower case (Keycloak and CORS compare origins exactly), got '$RBA_URL'" ;;
+esac
+case $host_port in
+  \[*\]*) port_part=${host_port#*\]} ;; # an IPv6 literal, [::1]
+  *:*) port_part=:${host_port#*:} ;;
+  *) port_part= ;;
+esac
+case $port_part in
+  '') ;;
+  :*)
+    case ${port_part#:} in
+      '' | *[!0-9]* | ??????*) die "RBA_URL's port must be 1 to 5 digits after the host, got '$RBA_URL'" ;;
+    esac
+    ;;
+  *) die "RBA_URL must be an origin, http(s)://host[:port] with no path or trailing slash, got '$RBA_URL'" ;;
 esac
 
 config=$(mktemp)
 trap 'rm -f "$config"' EXIT
 
 # Every kcadm call is bounded: timeout ends it (TERM, then KILL 5 s later) and
-# exits 124 or 137, which kc reports by name. stdin is passed on: kcadm reads
-# the client and mapper JSON from it (-f -).
+# exits 124, or 137 if it had to kill it. 137 is also what any other KILL (the
+# kernel's out-of-memory killer, say) leaves, so kc names both causes for it.
+# stdin is passed on: kcadm reads the client and mapper JSON from it (-f -).
 kc() {
   rc=0
   timeout -k 5 "$KCADM_TIMEOUT" "$KCADM" "$@" --config "$config" || rc=$?
   case $rc in
-    124 | 137) echo "rba-realm: kcadm $1 $2 did not finish within ${KCADM_TIMEOUT}s against $KEYCLOAK_BASE_URL; stopped" >&2 ;;
+    124) echo "rba-realm: kcadm $1 $2 did not finish within ${KCADM_TIMEOUT}s against $KEYCLOAK_BASE_URL (timed out); stopped" >&2 ;;
+    137) echo "rba-realm: kcadm $1 $2 did not finish against $KEYCLOAK_BASE_URL (timed out after ${KCADM_TIMEOUT}s, or killed); stopped" >&2 ;;
   esac
   return "$rc"
 }
