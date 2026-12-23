@@ -87,7 +87,11 @@ environment at start-up.
 
 To run them, with the TTL editor, start from the compose stack in
 [`deploy/compose/`](deploy/compose/) and the
-[organisation guide](docs/organisation-guide.md).
+[organisation guide](docs/organisation-guide.md). The same stack runs the RONL
+Business API's two images, `ghcr.io/open-regels/rba-backend` and
+`ghcr.io/open-regels/rba-frontend`, when its opt-in profile `rba` is switched on;
+those images are built and documented in the `open-regels/ronl-business-api`
+repository (`docs/container-images.md`).
 
 Tags, the same for both images:
 

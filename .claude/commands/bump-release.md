@@ -431,8 +431,9 @@ gh pr create --base acc --title "chore: bump release to v<version>" --body "..."
 
 ### 8. After the promotion: pin the compose stack
 
-`deploy/compose/.env.example` pins the three images an organisation runs
-(`LDE_BACKEND_IMAGE`, `LDE_FRONTEND_IMAGE`, `TTL_EDITOR_IMAGE`) by tag and
+`deploy/compose/.env.example` pins the images an organisation runs
+(`LDE_BACKEND_IMAGE`, `LDE_FRONTEND_IMAGE`, `TTL_EDITOR_IMAGE`, and for the
+opt-in profile `rba` `RBA_BACKEND_IMAGE` and `RBA_FRONTEND_IMAGE`) by tag and
 digest. A `<version>` tag and its digest exist only once the promotion's
 publish run (`images.yml` on `main`) has finished, so this step comes after the
 promotion, not with the release pull request:
@@ -449,7 +450,11 @@ that backend, and a support test (`stack-action.test.ts`) fails when the two
 pins differ. `TTL_EDITOR_IMAGE` comes
 from `ttl-editor`'s own promotion: wait for its publish run, read
 `ghcr.io/open-regels/ttl-editor:<ttl version>` the same way, or leave that line
-as it is when the TTL editor was not released. `acc` changes only through a
+as it is when the TTL editor was not released. `RBA_BACKEND_IMAGE` and
+`RBA_FRONTEND_IMAGE` likewise come from `ronl-business-api`'s own promotion:
+wait for its publish run, read `ghcr.io/open-regels/rba-backend:<rba version>`
+and `ghcr.io/open-regels/rba-frontend:<rba version>` the same way, or leave
+both lines as they are when RBA was not released. `acc` changes only through a
 pull request, so this is its own small one to `acc`
 (`chore(compose): pin the images of v<version>`), with a body. The pins land
 after the promotion, so `.env.example` in a release tag still pins the previous
