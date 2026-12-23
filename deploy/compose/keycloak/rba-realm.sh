@@ -18,8 +18,17 @@
 #   KEYCLOAK_ADMIN            its admin account (default admin)
 #   KEYCLOAK_ADMIN_PASSWORD   that account's password
 #   RBA_URL                   the origin of the RONL Business API
+#   KCADM_TIMEOUT             seconds one kcadm call may take (default 60)
 #
-# Runs in the Keycloak image, with its kcadm.sh. Exits 1 on the first failure.
+# Runs in the Keycloak image, with its kcadm.sh. Exits 1 on the first failure,
+# and on a kcadm call that does not finish within KCADM_TIMEOUT, so a hang can
+# never block `docker compose up`.
+#
+# The admin password is passed as --password, so it is on kcadm's command line
+# while the sign-in runs. Keycloak 23's kcadm reads it from no environment
+# variable or file, and piping it to its prompt on stdin hung at random (the
+# prompt sometimes never saw the line). This is a short-lived one-shot on the
+# stack's internal network, signing in to the stack's own Keycloak.
 
 set -eu
 
@@ -28,6 +37,8 @@ set -eu
 : "${RBA_URL:?RBA_URL is required}"
 KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN:-admin}
 KCADM=${KCADM:-/opt/keycloak/bin/kcadm.sh}
+KCADM_TIMEOUT=${KCADM_TIMEOUT:-60}
+case $KCADM_TIMEOUT in '' | *[!0-9]*) echo "rba-realm: KCADM_TIMEOUT must be a number of seconds" >&2; exit 1 ;; esac
 REALM=ronl
 CLIENT=ronl-business-api
 
@@ -49,13 +60,20 @@ esac
 config=$(mktemp)
 trap 'rm -f "$config"' EXIT
 
-kc() { "$KCADM" "$@" --config "$config"; }
+# Every kcadm call is bounded: timeout ends it (TERM, then KILL 5 s later) and
+# exits 124 or 137, which kc reports by name. stdin is passed on: kcadm reads
+# the client and mapper JSON from it (-f -).
+kc() {
+  rc=0
+  timeout -k 5 "$KCADM_TIMEOUT" "$KCADM" "$@" --config "$config" || rc=$?
+  case $rc in
+    124 | 137) echo "rba-realm: kcadm $1 $2 did not finish within ${KCADM_TIMEOUT}s against $KEYCLOAK_BASE_URL; stopped" >&2 ;;
+  esac
+  return "$rc"
+}
 
-# The password goes in on stdin, where kcadm prompts for it when --password is
-# left out: printf is a shell builtin, so it never shows in the process list.
-out=$(printf '%s\n' "$KEYCLOAK_ADMIN_PASSWORD" |
-  kc config credentials --server "$KEYCLOAK_BASE_URL" --realm master \
-    --user "$KEYCLOAK_ADMIN" 2>&1) ||
+out=$(kc config credentials --server "$KEYCLOAK_BASE_URL" --realm master \
+  --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" 2>&1) ||
   die "cannot sign in to Keycloak at $KEYCLOAK_BASE_URL as '$KEYCLOAK_ADMIN' (is it running; are KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD those of its first start?): $out"
 
 added=0
