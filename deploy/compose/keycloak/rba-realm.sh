@@ -5,8 +5,11 @@
 # ronl-realm.json on its first start only, so an installation that existed
 # before the RONL Business API was switched on gets them here.
 #
-# Idempotent: creates only what is missing, and never changes or deletes what is
-# there. The definitions are those of ronl-realm.json: change both together.
+# Idempotent: creates only what is missing, and never deletes or replaces what
+# is there. The one change to an existing item: an RBA_URL the client does not
+# list yet is added to its redirect URIs, web origins and post-logout redirect
+# URIs (the realm was imported with an earlier, or the default, RBA_URL). The
+# definitions are those of ronl-realm.json: change both together.
 #
 # No user attributes are declared: this Keycloak (23) has no declarative user
 # profile, so any attribute a mapper reads can be set on a user as it is.
@@ -30,10 +33,17 @@ CLIENT=ronl-business-api
 
 die() { echo "rba-realm: $1" >&2; exit 1; }
 
+# An origin only: http(s)://host[:port], with no path (not even a trailing
+# slash), user info, query, fragment or wildcard. It goes into the client's
+# redirect URIs as "$RBA_URL/*".
 case $RBA_URL in
-  *[\"\\\ ]* | */) die "RBA_URL must be an origin without a trailing slash, got '$RBA_URL'" ;;
-  http://?* | https://?*) ;;
+  http://*) host_port=${RBA_URL#http://} ;;
+  https://*) host_port=${RBA_URL#https://} ;;
   *) die "RBA_URL must start with http:// or https://, got '$RBA_URL'" ;;
+esac
+case $host_port in
+  '' | [:.-]* | *: | *[!]A-Za-z0-9.:[-]*)
+    die "RBA_URL must be an origin, http(s)://host[:port] with no path or trailing slash, got '$RBA_URL'" ;;
 esac
 
 config=$(mktemp)
@@ -41,8 +51,11 @@ trap 'rm -f "$config"' EXIT
 
 kc() { "$KCADM" "$@" --config "$config"; }
 
-out=$(kc config credentials --server "$KEYCLOAK_BASE_URL" --realm master \
-  --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" 2>&1) ||
+# The password goes in on stdin, where kcadm prompts for it when --password is
+# left out: printf is a shell builtin, so it never shows in the process list.
+out=$(printf '%s\n' "$KEYCLOAK_ADMIN_PASSWORD" |
+  kc config credentials --server "$KEYCLOAK_BASE_URL" --realm master \
+    --user "$KEYCLOAK_ADMIN" 2>&1) ||
   die "cannot sign in to Keycloak at $KEYCLOAK_BASE_URL as '$KEYCLOAK_ADMIN' (is it running; are KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD those of its first start?): $out"
 
 added=0
@@ -103,6 +116,42 @@ JSON
   [ -n "$id" ] || die "client $CLIENT is not there after creating it"
 fi
 
+# The client's URLs. Keycloak imports the realm on its first start only, with
+# RBA_URL as it was then (http://rba.localhost when unset). When RBA is switched
+# on later at another origin, RBA_URL is ADDED to the redirect URIs, web origins
+# and post-logout redirect URIs. Nothing there is ever replaced or removed.
+client=$(kc get "clients/$id" -r "$REALM") || die "cannot read client $CLIENT"
+
+array_line() { # array_line FIELD: kcadm prints a JSON array on one line
+  printf '%s\n' "$client" | grep -E "^ *\"$1\" : \[" || true
+}
+
+ensure_in_array() { # ensure_in_array FIELD VALUE
+  case $(array_line "$1") in
+    *"\"$2\""*) return 0 ;;
+  esac
+  kc update "clients/$id" -r "$REALM" -s "$1+=$2" || die "adding $2 to $1 of client $CLIENT failed"
+  echo "rba-realm: added $2 to $1 of client $CLIENT"
+  added=$((added + 1))
+}
+
+ensure_in_array redirectUris "$RBA_URL/*"
+ensure_in_array webOrigins "$RBA_URL"
+
+# An attribute, not an array: the URIs separated by ##.
+logout=$(printf '%s\n' "$client" |
+  sed -n 's/^ *"post\.logout\.redirect\.uris" : "\([^"]*\)".*/\1/p')
+case "##$logout##" in
+  *"##$RBA_URL/*##"*) ;;
+  *)
+    if [ -n "$logout" ]; then value="$logout##$RBA_URL/*"; else value="$RBA_URL/*"; fi
+    kc update "clients/$id" -r "$REALM" -s "attributes.\"post.logout.redirect.uris\"=$value" ||
+      die "adding $RBA_URL/* to the post-logout redirect URIs of client $CLIENT failed"
+    echo "rba-realm: added $RBA_URL/* to the post-logout redirect URIs of client $CLIENT"
+    added=$((added + 1))
+    ;;
+esac
+
 mappers=$(kc get "clients/$id/protocol-mappers/models" -r "$REALM" --fields name --format csv --noquotes) ||
   die "cannot read the mappers of client $CLIENT"
 
@@ -148,7 +197,7 @@ ensure_mapper audience-mapper oidc-audience-mapper \
   "\"included.client.audience\": \"$CLIENT\", \"id.token.claim\": \"false\", \"access.token.claim\": \"true\", \"userinfo.token.claim\": \"false\""
 
 if [ "$added" = 0 ]; then
-  echo "rba-realm: nothing to add, realm $REALM already has the roles, the client $CLIENT and its mappers"
+  echo "rba-realm: nothing to add, realm $REALM already has the roles, the client $CLIENT with RBA_URL, and its mappers"
 else
   echo "rba-realm: added $added item(s) to realm $REALM"
 fi
