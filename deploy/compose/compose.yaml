@@ -420,8 +420,8 @@ services:
         required: false
     restart: "no"
 
-  # One-shot: the role and database rba in the stack's PostgreSQL
-  # (postgres/rba-database.sh). Runs only when this stack runs its own
+  # One-shot: the role and database rba, and in it the table audit_logs, in the
+  # stack's PostgreSQL (postgres/rba-database.sh). Runs only when this stack runs its own
   # PostgreSQL (--profile own): it looks for the container by its compose name
   # first, and otherwise exits 0 with "skipped". It never addresses anything but
   # the service postgres. Idempotent.

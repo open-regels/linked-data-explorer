@@ -66,8 +66,9 @@ take every setting from the environment at start-up.
 
 The profile `rba` also runs three one-shot containers that do their work and
 exit: `rba-preflight` checks RBA's settings, and with the profile `own`
-`rba-database` and `rba-realm` create RBA's database and add RBA's client and
-roles to the realm (see [Keycloak](#keycloak)).
+`rba-database` and `rba-realm` create RBA's database (with its table
+`audit_logs`) and add RBA's client and roles to the realm (see
+[Keycloak](#keycloak)).
 
 ## The images
 
@@ -317,12 +318,12 @@ also lets its holder change shared state through our own hosted Linked Data
 Explorer. Which realm or role your authors get, and which clients your backend
 trusts (`AUTH_CLIENTS`), is decided in that setup, like the Operaton tenant.
 
-| Service    | Your own                                                                                                                                                        | Ours: what we set up for you                                                                                                                                   |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keycloak   | Any Keycloak (or the `own` profile's); see [Keycloak](#keycloak). With `rba`, also RBA's client, roles and mappers                                              | Clients for your origins; how your authors get their role, and which realm and `AUTH_CLIENTS` your backend trusts, is part of the setup and the security check |
-| Operaton   | Any Operaton 2.x with its REST API; an account for the backend. RBA uses the same engine and account                                                            | An Operaton account with its own tenant                                                                                                                        |
-| PostgreSQL | Any PostgreSQL (we run 16); a database and a role that owns it for the LDE backend, and with `rba` another for RBA. Each backend creates its tables at start-up | A database and a role on our PostgreSQL, reached over TLS from your addresses only                                                                             |
-| TriplyDB   | An account on any TriplyDB: `TRIPLYDB_BASE_URL`, `TRIPLYDB_ALLOWED_HOSTS`, `TRIPLYDB_ACCOUNT`; `TRIPLYDB_API_TOKEN` to publish                                  | Reading our public datasets needs nothing (the default in `.env.example`); publishing to ours needs an account                                                 |
+| Service    | Your own                                                                                                                                                                                               | Ours: what we set up for you                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keycloak   | Any Keycloak (or the `own` profile's); see [Keycloak](#keycloak). With `rba`, also RBA's client, roles and mappers                                                                                     | Clients for your origins; how your authors get their role, and which realm and `AUTH_CLIENTS` your backend trusts, is part of the setup and the security check |
+| Operaton   | Any Operaton 2.x with its REST API; an account for the backend. RBA uses the same engine and account                                                                                                   | An Operaton account with its own tenant                                                                                                                        |
+| PostgreSQL | Any PostgreSQL (we run 16); a database and a role that owns it for the LDE backend, and with `rba` another for RBA. Each backend creates its tables at start-up, except RBA's `audit_logs` (see below) | A database and a role on our PostgreSQL, reached over TLS from your addresses only                                                                             |
+| TriplyDB   | An account on any TriplyDB: `TRIPLYDB_BASE_URL`, `TRIPLYDB_ALLOWED_HOSTS`, `TRIPLYDB_ACCOUNT`; `TRIPLYDB_API_TOKEN` to publish                                                                         | Reading our public datasets needs nothing (the default in `.env.example`); publishing to ours needs an account                                                 |
 
 Without the `own` profile, set these in `.env`:
 
@@ -369,13 +370,43 @@ while one of these hosts does not resolve, and names it. The one-shots
 log `skipped` and exit 0. Before the first start, create yourself what they
 would have created:
 
-- **The database**, as a superuser on your PostgreSQL (RBA creates its tables in
-  it at start-up):
+- **The database and its table `audit_logs`**, as a superuser on your
+  PostgreSQL. RBA creates its other tables at start-up, but not `audit_logs`
+  (ronl-business-api#602): without it every audit write fails with
+  `relation "audit_logs" does not exist`. Create the table as `rba`, connected
+  to the database `rba` (in `psql`: `\c rba`), as RBA defines it in
+  [`config/postgres/init-databases.sql`](https://github.com/open-regels/ronl-business-api/blob/acc/config/postgres/init-databases.sql)
+  (the table and its five indexes only):
 
   ```
   CREATE ROLE rba LOGIN PASSWORD '<password>';
   CREATE DATABASE rba OWNER rba;
+  \c rba
+  SET ROLE rba;
+  CREATE TABLE IF NOT EXISTS audit_logs (
+      id SERIAL PRIMARY KEY,
+      timestamp TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+      tenant_id VARCHAR(255) NOT NULL,
+      user_id VARCHAR(255) NOT NULL,
+      action VARCHAR(100) NOT NULL,
+      resource_type VARCHAR(100),
+      resource_id VARCHAR(255),
+      details JSONB,
+      ip_address INET,
+      user_agent TEXT,
+      result VARCHAR(50) NOT NULL,
+      error_message TEXT,
+      request_id VARCHAR(255),
+      created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_id ON audit_logs(tenant_id);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+  CREATE INDEX IF NOT EXISTS idx_audit_logs_request_id ON audit_logs(request_id);
   ```
+
+  Once RBA's backend creates the table itself, this step goes.
 
 - **RBA's client, roles and mappers** in the realm `ronl` of your Keycloak: run
   the script the one-shot runs, `keycloak/rba-realm.sh`, by hand from
@@ -606,12 +637,144 @@ tenant. `AwbZorgtoeslagProcess` is cross-tenant: it is offered to citizens of
 every tenant once it is deployed under exactly one tenant (under several, it is
 not offered). A fresh stack has none of them deployed, so it offers none.
 
-### A first process
+### A first process: the Tree Felling permit
 
-The shortest path we have proven, through the LDE's deploy API
-(`POST <LDE_URL>/v1/dmns/process/deploy` with `organization` set to the tenant
-and `boardOwner` set to `caseworker`). The Modeler's deploy dialog sets the same
-fields, but this path was not clicked through in the browser:
+This walkthrough takes one application from start to decision: a citizen of
+Flevoland applies for a tree felling permit ("Kapvergunning") and a Flevoland
+caseworker decides on it. It uses the example the LDE ships, and has been
+clicked through in the browser on this stack, with the images of
+`.env.example`. A curriculum around the Tree Felling example is planned; this
+walkthrough will be brought in line with it.
+
+The work is split as it is in daily use: the process (BPMN, its forms and the
+decision letter) is deployed from the LDE, the decisions it calls (DMN) from
+the TTL editor.
+
+You need a stack started with `--profile own --profile rba`, and a user with the
+role `lde-author` (see [Users and the role lde-author](#users-and-the-role-lde-author))
+to deploy.
+
+**1. Create a caseworker and a citizen of Flevoland.** With `kcadm`, signed in
+as in [Users and the role lde-author](#users-and-the-role-lde-author): the
+caseworker exactly as in [RBA users](#rba-users-caseworkers-and-citizens)
+(`cw-flevoland`), and the citizen:
+
+```
+$K create users -r ronl -s username=citizen-flevoland -s enabled=true -s email=citizen@example.org -s emailVerified=true \
+  -s firstName=Citizen -s lastName=Flevoland \
+  -s 'attributes.municipality=["flevoland"]' -s 'attributes.organisation_type=["province"]' \
+  -s 'attributes.assurance_level=["hoog"]' -s 'attributes.bsn=["999992235"]'
+$K set-password -r ronl --username citizen-flevoland --new-password '<a password>' --temporary
+$K add-roles -r ronl --uusername citizen-flevoland --rolename citizen
+```
+
+Spell the attribute `bsn` exactly: that is the name RBA's token mapper reads. A
+misspelled attribute is stored without a word and never reaches RBA. Use a test
+number of nine digits, such as `999992235`, the one RBA's own test citizens
+carry. (The decision letter's "BSN/ID" line shows the citizen's user id in
+Keycloak, whatever `bsn` holds: RBA fills it from the sign-in, not from `bsn`.)
+
+**2. Deploy the process from the LDE.** Open <http://lde.localhost> and
+**Sign in** as the user with `lde-author`. Then, in the explorer's left rail:
+
+1. Open **Form Editor** once, and then **Document Composer** once. On their first
+   opening they load the example forms and the example decision letter
+   ("Kapvergunning Beschikking (Example)"). The process needs them: without
+   them the deploy dialog says "Referenced resources are missing from local
+   storage" and does not deploy.
+2. Open **BPMN Modeler**. Under `flevoland` the list shows
+   **AWB Generic Process (Example)**, marked `SHELL`, with
+   **Tree Felling Permit (Example)** under it. Select the shell: it calls the
+   Tree Felling permit as its subprocess, and deploying it deploys both.
+3. The sidebar's **Organization** field shows `flevoland`, but the example's
+   BPMN does not carry it yet. Clear the field, type `flevoland`, and click
+   **Save**. Without this, the deploy dialog shows the organization as
+   "not set" and does not deploy.
+4. Click **Deploy**. In the dialog "Deploy to Operaton": under
+   **Board ownership** keep **Auto (caseworker)** (or pick **Caseworker**);
+   **Organization** shows `flevoland`; **Resources to deploy** lists
+   `AwbShellProcess.bpmn`, `TreeFellingPermitSubProcess.bpmn`, their forms and
+   the decision letter. Click **Deploy**; the dialog then shows the deployment
+   id.
+
+Operaton now holds the process definitions `AwbShellProcess` and
+`TreeFellingPermitSubProcess` under the tenant `flevoland`.
+
+**3. Deploy the four decisions from the TTL editor.** The processes call four
+decisions, all without a tenant (`camunda:decisionRefTenantId="${null}"` in the
+BPMN). Take the DMN files from the TTL editor's repository, folder
+[`examples/organizations/flevoland/`](https://github.com/open-regels/ttl-editor/tree/acc/examples/organizations/flevoland):
+
+| File                                | Decision                  | Called by                              |
+| ----------------------------------- | ------------------------- | -------------------------------------- |
+| `tree-felling-decision.dmn`         | `TreeFellingDecision`     | `TreeFellingPermitSubProcess`          |
+| `replacement-tree-decision.dmn`     | `ReplacementTreeDecision` | `TreeFellingPermitSubProcess`          |
+| `AwbCompletenessCheck_Camunda7.dmn` | `AwbCompletenessCheck`    | `AwbShellProcess`, on submission       |
+| `archives-act-retention.dmn`        | `ArchivesActRetention`    | `AwbShellProcess`, after the last task |
+
+All four are needed. A missing one fails only when the process reaches it: a
+missing `ArchivesActRetention`, for instance, makes the caseworker's last task
+fail with "Opslaan mislukt." (see below).
+
+Open <http://editor.localhost>, **Sign in** as the user with `lde-author`, and
+open the tab **DMN**. For each file:
+
+1. Under **DMN File**, **Choose a file** (or drag and drop it there) and pick
+   the file.
+2. Click **Deploy to Operaton**. The button then reads "Deployed — ID: …".
+3. Click **Clear** to take the next file.
+
+Signed in as an author, the editor deploys without a tenant, which is what the
+processes look for. If the button reads **Test deploy to Operaton** instead,
+you are not signed in as an author: a test deploy goes to a test tenant, where
+the processes do not find the decision.
+
+**4. Apply as the citizen.** Open <http://rba.localhost> and sign in as
+`citizen-flevoland` (any sign-in button; clear the pre-filled username on
+Keycloak's form, see [What a fresh stack shows](#what-a-fresh-stack-shows)). On
+the tab **Diensten**, pick the card **Vergunningen**: it opens
+"Kapvergunning aanvragen". Fill in **Stamdiameter (cm)**, tick **De boom staat
+in een beschermd gebied** or leave it, and click **Aanvraag indienen**. RBA
+answers "Aanvraag ingediend" with a **Dossiernummer**.
+
+**5. Decide as the caseworker.** Sign out, and sign in as `cw-flevoland`. On the
+Caseworker board, open **Werk**, **Taken**. Two tasks follow one another:
+
+1. **Beoordeling behandelaar: besluit kapvergunning.** Select it, click
+   **Taak claimen**, choose under "Wat wilt u doen?" whether to confirm, reject
+   or change the decisions the DMNs proposed, and click
+   **Beoordeling indienen**.
+2. **Fase 6: Aanvrager informeren over besluit (Awb 3:6).** Claim it the same
+   way, choose the **Wijze van bekendmaking**, tick
+   **Ik bevestig dat de aanvrager wordt geïnformeerd**, and click
+   **Bekendmaking bevestigen**.
+
+Each completed task reports "Taak voltooid.". After the second, the process
+records the retention period (`ArchivesActRetention`) and ends.
+
+**6. Read the decision as the citizen.** Sign in as `citizen-flevoland` again.
+On the tab **Mijn aanvragen** (**↺ Vernieuwen** reloads it) the application
+"Kapvergunning aanvragen" shows `COMPLETED`; **Bekijk beslissing** shows the
+decision letter.
+
+**A task that says "Opslaan mislukt."** The engine refused to complete the task,
+and the failed save changed nothing: the task stays open. Look for the engine's
+reason in RBA's backend log:
+
+```
+docker compose logs rba-backend
+```
+
+A decision the process calls but that is not deployed, for instance, shows up
+there as an Operaton error naming the decision's key. Fix the cause (here:
+deploy that DMN as in step 3), and complete the task again.
+
+### A process of your own
+
+The path for a process of your own, as far as we have proven it, through the
+LDE's deploy API (`POST <LDE_URL>/v1/dmns/process/deploy` with `organization`
+set to the tenant and `boardOwner` set to `caseworker`). The Modeler's deploy
+dialog sets the same fields, as in the walkthrough above:
 
 1. **Deploy from the LDE.** Sign in to the explorer as a user with `lde-author`,
    and open the BPMN Modeler. Give the process:
@@ -649,7 +812,9 @@ fields, but this path was not clicked through in the browser:
 These are limits of the published RBA images as this stack runs them, not
 things the stack works around:
 
-- **No "Proces starten" for Flevoland.** See step 3 above.
+- **No "Proces starten" for Flevoland.** A caseworker cannot start a process
+  in the browser; see step 3 of [A process of your own](#a-process-of-your-own).
+  A citizen service such as the Tree Felling permit is started by the citizen.
 - **The login form shows RBA's login hints** as a pre-filled username.
 - **Three of the four boards** on the signed-out page need roles the stack does
   not add.
