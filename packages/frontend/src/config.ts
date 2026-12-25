@@ -19,6 +19,7 @@ export interface LdeConfig {
   readonly keycloakRealm: string;
   readonly keycloakClientId: string;
   readonly cpsvEditorUrl: string;
+  readonly operatonUrl: string;
 }
 
 const GLOBAL = descriptor.global;

@@ -28,7 +28,8 @@ COPY packages/frontend ./packages/frontend
 # .invalid TLD never resolves, so a leaked placeholder fails loudly.
 ENV VITE_BACKEND_URL=https://backend.invalid \
     VITE_KEYCLOAK_URL=https://keycloak.invalid \
-    VITE_CPSV_EDITOR_URL=https://editor.invalid
+    VITE_CPSV_EDITOR_URL=https://editor.invalid \
+    VITE_OPERATON_URL=https://operaton.invalid
 ARG VITE_BUILD_SHA=unknown
 ARG VITE_BUILD_RUN=0
 ENV VITE_BUILD_SHA=$VITE_BUILD_SHA \
@@ -42,7 +43,8 @@ RUN node scripts/runtime-config.mjs --check-dist dist --app runtime-config.json 
     --expect backendUrl=https://backend.invalid \
     --expect keycloakUrl=https://keycloak.invalid \
     --expect cpsvEditorUrl=https://editor.invalid \
-    --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl
+    --expect operatonUrl=https://operaton.invalid \
+    --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl,acc.operaton.open-regels.nl,operaton.open-regels.nl
 # Azure Static Web Apps' file, written by vite/cspPlugin.ts for the placeholder
 # backend. The image sends the policy itself (serve-headers.mjs), so it goes.
 RUN rm dist/staticwebapp.config.json

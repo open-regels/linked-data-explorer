@@ -15,6 +15,7 @@
       "type": "name",
       "default": "linked-data-explorer"
     },
-    { "key": "cpsvEditorUrl", "variable": "CPSV_EDITOR_URL", "type": "url" }
+    { "key": "cpsvEditorUrl", "variable": "CPSV_EDITOR_URL", "type": "url" },
+    { "key": "operatonUrl", "variable": "OPERATON_URL", "type": "url" }
   ]
 }
