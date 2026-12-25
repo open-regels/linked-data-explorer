@@ -35,6 +35,7 @@ test('the built frontend calls no production host', () => {
     'https://backend.linkeddata.open-regels.nl',
     'https://keycloak.open-regels.nl',
     'https://cpsv-editor.open-regels.nl',
+    'https://operaton.open-regels.nl',
     'http://localhost:3101',
     keycloak,
     'http://127.0.0.1:9',

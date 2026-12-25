@@ -50,6 +50,7 @@ docker run -d --name "$name" -p 127.0.0.1:18082:8080 \
   -e BACKEND_URL=https://backend.smoke.invalid \
   -e KEYCLOAK_URL=https://keycloak.smoke.invalid \
   -e CPSV_EDITOR_URL=https://editor.smoke.invalid \
+  -e OPERATON_URL=https://operaton.smoke.invalid \
   "$image" >/dev/null || exit 1
 
 deadline=$(($(date +%s) + timeout))
@@ -71,7 +72,8 @@ fi
 config=$(curl -sf --max-time 5 "$base/config.js")
 for pair in '"backendUrl":"https://backend.smoke.invalid"' \
   '"keycloakUrl":"https://keycloak.smoke.invalid"' \
-  '"cpsvEditorUrl":"https://editor.smoke.invalid"'; do
+  '"cpsvEditorUrl":"https://editor.smoke.invalid"' \
+  '"operatonUrl":"https://operaton.smoke.invalid"'; do
   printf '%s' "$config" | grep -qF "$pair" || fail "/config.js does not hold $pair"
 done
 
@@ -124,6 +126,7 @@ docker stop "$name" >/dev/null || fail 'docker stop failed'
 docker run -d --name "$name2" \
   -e KEYCLOAK_URL=https://keycloak.smoke.invalid \
   -e CPSV_EDITOR_URL=https://editor.smoke.invalid \
+  -e OPERATON_URL=https://operaton.smoke.invalid \
   "$image" >/dev/null || fail 'could not start the image without BACKEND_URL'
 deadline=$(($(date +%s) + 15))
 while [ "$(docker inspect -f '{{.State.Running}}' "$name2" 2>/dev/null)" = true ] &&

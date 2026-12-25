@@ -863,7 +863,7 @@ without sign-in (`TEST_DEPLOY_ENABLED`) stay off.
 
 **`lde-frontend`**: `BACKEND_URL`=`LDE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`,
 `KEYCLOAK_CLIENT_ID`=`LDE_KEYCLOAK_CLIENT_ID` (default `linked-data-explorer`),
-`CPSV_EDITOR_URL`=`EDITOR_URL`.
+`CPSV_EDITOR_URL`=`EDITOR_URL`, `OPERATON_URL`.
 
 **`ttl-editor`**: `BACKEND_URL`=`LDE_URL`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`,
 `KEYCLOAK_CLIENT_ID`=`EDITOR_KEYCLOAK_CLIENT_ID` (default `ttl-editor`),
@@ -891,7 +891,7 @@ without sign-in (`TEST_DEPLOY_ENABLED`) stay off.
 
 **`rba-frontend`** (profile `rba`): `API_URL`=`RBA_URL`/v1, `KEYCLOAK_URL`,
 `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`=`ronl-business-api`,
-`LDE_API_URL`=`LDE_URL`/v1.
+`LDE_API_URL`=`LDE_URL`/v1, `OPERATON_URL`.
 
 **RBA's integrations are stubbed or off**: signing (ValidSign), the eDOCS archive
 and Doccle run as stubs, the assistant's MCP sources are off, and there is no

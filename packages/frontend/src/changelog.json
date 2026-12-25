@@ -5361,7 +5361,7 @@
           "type": "fix",
           "subject": "Point local dev at the ronl-operaton container, and check for it in docker:check",
           "details": [
-            "docker:check now verifies the ronl-operaton container (from the ronl-business-api stack) alongside ronl-postgres. OPERATON_BASE_URL / VITE_OPERATON_BASE_URL for local dev now point at localhost:8081, matching the container's published port, instead of the remote operaton.open-regels.nl instance."
+            "docker:check now verifies the ronl-operaton container (from the ronl-business-api stack) alongside ronl-postgres. OPERATON_BASE_URL / VITE_OPERATON_BASE_URL for local dev now point at localhost:8081, matching the container's published port, instead of the remote shared instance."
           ]
         }
       ]
