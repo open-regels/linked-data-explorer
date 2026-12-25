@@ -64,8 +64,10 @@ only new entries going forward use CalVer.
   test and explicitly approves (or explicitly asks you to commit).
 - **Never use `@'...'@` for commit messages via the Bash tool.** That's
   PowerShell here-string syntax; in bash it concatenates a literal `@` onto
-  the message. Use plain `-m` quoting, a bash heredoc (`git commit -F -
-<<'EOF' … EOF`), or a temp file with `-F`. After committing, sanity-check
+  the message. Use plain `-m` quoting for a short message, or write the
+  message to a temp file and commit with `git commit -F <file>`. **Never use a
+  shell heredoc**, not for a commit message and not for anything else: quotes,
+  apostrophes and em dashes break its parsing. After committing, sanity-check
   `git log --oneline -1` — the subject must never be a bare `@`.
 - **Run `npm run format` before staging.** Avoids lint-staged reformatting
   mid-commit.
@@ -326,8 +328,8 @@ which were deliberately left behind), how many commits the entry covers.
 **Stop here.** Do not commit — per this repo's standing rule, wait for the
 user to accept the change (or explicitly ask you to commit). When they do,
 commit message format: `chore: bump release to v<released-version>`, no
-Co-Authored-By line, committed via bash heredoc or plain `-m` quoting
-(never `@'...'@`).
+Co-Authored-By line, committed with plain `-m` quoting or `git commit -F <file>`
+(never a heredoc, never `@'...'@`).
 
 ### 7. Land the release through a pull request
 
