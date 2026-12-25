@@ -1,7 +1,16 @@
 [
   { "examples": "flevoland/rip-phase-21", "fixtures": "flevoland" },
   { "examples": "flevoland/rip-phase-22", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-23", "fixtures": "flevoland" },
   { "examples": "flevoland/rip-phase-24", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-31", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-32", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-41", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-51", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-52", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-53", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-54", "fixtures": "flevoland" },
+  { "examples": "flevoland/rip-phase-61", "fixtures": "flevoland" },
   { "examples": "heusden/swimlanes-for-rba", "fixtures": "heusden" },
   {
     "examples": "heusden",

@@ -41,6 +41,7 @@ check(
       ['keycloakRealm', 'KEYCLOAK_REALM', 'name', 'ronl'],
       ['keycloakClientId', 'KEYCLOAK_CLIENT_ID', 'name', 'linked-data-explorer'],
       ['cpsvEditorUrl', 'CPSV_EDITOR_URL', 'url', null],
+      ['operatonUrl', 'OPERATON_URL', 'url', null],
     ],
   ]
 );
@@ -50,6 +51,7 @@ const prodEnv = {
   VITE_BACKEND_URL: 'https://backend.linkeddata.open-regels.nl',
   VITE_KEYCLOAK_URL: 'https://keycloak.open-regels.nl',
   VITE_CPSV_EDITOR_URL: 'https://cpsv-editor.open-regels.nl',
+  VITE_OPERATON_URL: 'https://operaton.open-regels.nl',
 };
 const prodExpected = {
   backendUrl: 'https://backend.linkeddata.open-regels.nl',
@@ -57,6 +59,7 @@ const prodExpected = {
   keycloakRealm: 'ronl',
   keycloakClientId: 'linked-data-explorer',
   cpsvEditorUrl: 'https://cpsv-editor.open-regels.nl',
+  operatonUrl: 'https://operaton.open-regels.nl',
 };
 const prodConfig = R.configFromEnv(prodEnv, APP, { prefix: 'VITE_' });
 check('the production env gives the expected config', prodConfig, prodExpected);

@@ -115,6 +115,7 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
       KEYCLOAK_CLIENT_ID: ${LDE_KEYCLOAK_CLIENT_ID:-linked-data-explorer}
       CPSV_EDITOR_URL: ${EDITOR_URL}
+      OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
     logging: *logging
 
   ttl-editor:
@@ -584,6 +585,8 @@ services:
       KEYCLOAK_CLIENT_ID: ronl-business-api
       # The browser calls the explorer's backend for the LDE bundle list.
       LDE_API_URL: ${LDE_URL}/v1
+      # Cockpit links. Images up to 2026.12.4 ignore it; later ones require it.
+      OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
     depends_on:
       rba-preflight:
         condition: service_completed_successfully

@@ -27,7 +27,7 @@ vi.mock('bpmn-js-properties-panel', () => ({
 }));
 
 // The modules that used to read VITE_BACKEND_URL, VITE_KEYCLOAK_URL or
-// VITE_CPSV_EDITOR_URL from the bundle.
+// VITE_CPSV_EDITOR_URL from the bundle, and those that read OPERATON_URL.
 // Keyed by the file's path, as import.meta.glob names it below.
 const READERS: Record<string, () => Promise<unknown>> = {
   './App.tsx': () => import('./App'),
@@ -36,6 +36,8 @@ const READERS: Record<string, () => Promise<unknown>> = {
     import('./components/BpmnModeler/DmnTemplateSelector'),
   './components/ChainBuilder/ChainBuilder.tsx': () =>
     import('./components/ChainBuilder/ChainBuilder'),
+  './components/ChainBuilder/ChainComposer.tsx': () =>
+    import('./components/ChainBuilder/ChainComposer'),
   './components/ChainBuilder/ChainConfig.tsx': () =>
     import('./components/ChainBuilder/ChainConfig'),
   './components/ChainBuilder/VendorModal.tsx': () =>
