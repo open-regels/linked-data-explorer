@@ -136,4 +136,32 @@ describe('e2e-fixtures/manifest.json', () => {
       }
     }
   });
+
+  // The Infra-board shows a phase as available only when its process is deployed.
+  it('lists all twelve RIP phases, each with every form and document its model names', () => {
+    const phases = [21, 22, 23, 24, 31, 32, 41, 51, 52, 53, 54, 61].map((n) => `RipR${n}Process`);
+    const rip = (readManifest().flevoland ?? []).filter((e) =>
+      e.processDefinitionKey.startsWith('RipR')
+    );
+    expect(rip.map((e) => e.processDefinitionKey)).toEqual(phases);
+
+    for (const entry of rip) {
+      const xml = fs.readFileSync(path.join(FIXTURES_ROOT, 'flevoland', entry.bpmn), 'utf8');
+      const refs = (attribute: string) => [
+        ...new Set([...xml.matchAll(new RegExp(`:${attribute}="([^"]+)"`, 'g'))].map((m) => m[1])),
+      ];
+      const idsOf = (files: string[]) =>
+        files.map(
+          (file) =>
+            (
+              JSON.parse(fs.readFileSync(path.join(FIXTURES_ROOT, 'flevoland', file), 'utf8')) as {
+                id: string;
+              }
+            ).id
+        );
+      expect(refs('formRef').length).toBeGreaterThan(0);
+      expect(idsOf(entry.forms)).toEqual(expect.arrayContaining(refs('formRef')));
+      expect(idsOf(entry.documents)).toEqual(expect.arrayContaining(refs('documentRef')));
+    }
+  });
 });

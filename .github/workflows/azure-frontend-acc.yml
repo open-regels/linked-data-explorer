@@ -148,8 +148,8 @@ jobs:
           npm run build:acc
           test -f dist/index.html || { echo "::error::dist/index.html not found after build"; exit 1; }
       # What this job is about to ship, checked before anything is deployed:
-      # dist/config.js must name this tier's backend, Keycloak and CPSV editor,
-      # and no hostname may be inlined in the bundle. A config.js built from
+      # dist/config.js must name this tier's backend, Keycloak, CPSV editor
+      # and engine, and no hostname may be inlined in the bundle. A config.js built from
       # the wrong .env.* (PROD values in ACC), or a hostname that crept back into
       # src/, fails here, and the deploy below never runs. The URLs are
       # literals, not ${{ }}: they are constants, and a template expression
@@ -162,7 +162,8 @@ jobs:
           --expect backendUrl=https://acc.backend.linkeddata.open-regels.nl
           --expect keycloakUrl=https://acc.keycloak.open-regels.nl
           --expect cpsvEditorUrl=https://acc.cpsv-editor.open-regels.nl
-          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl
+          --expect operatonUrl=https://acc.operaton.open-regels.nl
+          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.cpsv-editor.open-regels.nl,cpsv-editor.open-regels.nl,acc.operaton.open-regels.nl,operaton.open-regels.nl
       - name: Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1

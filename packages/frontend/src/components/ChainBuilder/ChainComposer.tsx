@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { AlertCircle, CheckCircle2, ExternalLink, GripVertical, Trash2, X } from 'lucide-react';
 import React, { useState } from 'react';
 
+import { getConfig } from '../../config';
 import { DmnModel } from '../../types';
 import { ChainValidation } from '../../types/chainBuilder.types';
 import ServiceLinks from '../ServiceLinks/ServiceLinks';
@@ -136,7 +137,7 @@ const SortableChainItem: React.FC<SortableChainItemProps> = ({
                   </code>
                   {dmn.isDrd && (
                     <a
-                      href={`https://operaton.open-regels.nl/operaton/app/cockpit/default/#/decision-definition/${dmn.identifier}`}
+                      href={`${getConfig().operatonUrl.replace(/\/$/, '')}/operaton/app/cockpit/default/#/decision-definition/${dmn.identifier}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-purple-600 hover:text-purple-700"

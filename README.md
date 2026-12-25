@@ -69,7 +69,7 @@ The **CPSV Editor** produces the data — government service definitions and DMN
 | **Branch** | `main` / `acc` | `main` / `acc` |
 | **Platform** | Azure Static Web Apps | Azure App Service (Linux, Node.js 22) |
 
-The frontend reads its backend, Keycloak and CPSV Editor URLs at runtime from `config.js`, which Vite writes from the `.env.<mode>` files: `VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL` and `VITE_CPSV_EDITOR_URL`, plus the optional `VITE_KEYCLOAK_REALM` and `VITE_KEYCLOAK_CLIENT_ID`. There are no localhost fallbacks: a missing setting stops the build or shows a notice in the page. A container sets the same names without the `VITE_` prefix. `VITE_API_BASE_URL` was renamed to `VITE_BACKEND_URL`; Vite refuses to start while the old name is still set.
+The frontend reads its backend, Keycloak, CPSV Editor and Operaton URLs at runtime from `config.js`, which Vite writes from the `.env.<mode>` files: `VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL`, `VITE_CPSV_EDITOR_URL` and `VITE_OPERATON_URL`, plus the optional `VITE_KEYCLOAK_REALM` and `VITE_KEYCLOAK_CLIENT_ID`. There are no localhost fallbacks: a missing setting stops the build or shows a notice in the page. A container sets the same names without the `VITE_` prefix. `VITE_API_BASE_URL` was renamed to `VITE_BACKEND_URL`; Vite refuses to start while the old name is still set.
 
 ### Container images
 
@@ -87,7 +87,11 @@ environment at start-up.
 
 To run them, with the TTL editor, start from the compose stack in
 [`deploy/compose/`](deploy/compose/) and the
-[organisation guide](docs/organisation-guide.md).
+[organisation guide](docs/organisation-guide.md). The same stack runs the RONL
+Business API's two images, `ghcr.io/open-regels/rba-backend` and
+`ghcr.io/open-regels/rba-frontend`, when its opt-in profile `rba` is switched on;
+those images are built and documented in the `open-regels/ronl-business-api`
+repository (`docs/container-images.md`).
 
 Tags, the same for both images:
 
@@ -115,6 +119,7 @@ setting.
 | `BACKEND_URL`        | required               | Base URL of the LDE backend              |
 | `KEYCLOAK_URL`       | required               | Base URL of the Keycloak server          |
 | `CPSV_EDITOR_URL`    | required               | Base URL of the CPSV Editor (TTL editor) |
+| `OPERATON_URL`       | required               | Base URL of Operaton, for Cockpit links  |
 | `KEYCLOAK_REALM`     | `ronl`                 | Keycloak realm                           |
 | `KEYCLOAK_CLIENT_ID` | `linked-data-explorer` | Keycloak client of the explorer          |
 
@@ -127,6 +132,7 @@ docker run --rm -p 8080:8080 \
   -e BACKEND_URL=https://lde-backend.example.org \
   -e KEYCLOAK_URL=https://keycloak.example.org \
   -e CPSV_EDITOR_URL=https://ttl-editor.example.org \
+  -e OPERATON_URL=https://operaton.example.org \
   ghcr.io/open-regels/lde-frontend:stable
 ```
 

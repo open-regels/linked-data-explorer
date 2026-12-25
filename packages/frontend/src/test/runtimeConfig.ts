@@ -13,6 +13,7 @@ export const TEST_CONFIG: Readonly<LdeConfig> = Object.freeze({
   keycloakRealm: 'ronl',
   keycloakClientId: 'linked-data-explorer',
   cpsvEditorUrl: 'http://localhost:3002',
+  operatonUrl: 'http://localhost:8081',
 });
 
 /**

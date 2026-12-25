@@ -16,3 +16,13 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+
+  # Profile rba: a server. The preflight then refuses a placeholder
+  # ANTHROPIC_API_KEY and the LLM stub, and the backend's cookies are Secure.
+  rba-preflight:
+    environment:
+      RBA_ON_SERVER: "true"
+
+  rba-backend:
+    environment:
+      SECURE_COOKIES: "true"

@@ -9,6 +9,7 @@ const SETTINGS = [
   'keycloakRealm',
   'keycloakClientId',
   'cpsvEditorUrl',
+  'operatonUrl',
 ];
 
 const complete = {
@@ -17,6 +18,7 @@ const complete = {
   keycloakRealm: 'realm',
   keycloakClientId: 'client',
   cpsvEditorUrl: 'https://cpsv.example.test',
+  operatonUrl: 'https://operaton.example.test',
 };
 
 // The global is not declared for tests that replace it with partial or wrongly

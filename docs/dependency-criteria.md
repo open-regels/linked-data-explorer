@@ -178,25 +178,27 @@ The check can still be satisfied by an honest-looking sentence that is wrong.
 Reading the sentences is the reviewer's job; what the check guarantees is that
 there is one, pinned to a version and consistent with the evidence.
 
-Two limits are known. The job runs the pull request's own copy of
+One limit is known. The job runs the pull request's own copy of
 `scripts/dependency-gate.mjs`, and the rulesets require no approvals, so a pull
 request that edits the gate can weaken it for itself: a change under
-`scripts/` deserves the same reading as the register. And a lockfile entry
-hand-marked `"inBundle": true` is treated as shipped inside its parent, so it
-skips the origin and integrity checks and the cooldown; npm writes that flag
-itself only for bundled dependencies, so it is worth a look in a lockfile diff.
+`scripts/` deserves the same reading as the register.
 
-A pull request that changes only the register, with the lockfile untouched,
-gets its shape checked (the same check fails on a malformed register on every
-pull request), but not its evidence: that is gathered when the lockfile
-changes, which is when a dependency is added.
+A pull request that changes only the register, with the lockfile and every
+`package.json` untouched, gets its shape checked (the same check fails on a
+malformed register on every pull request), but not its evidence: that is
+gathered when one of those changes, which is when a dependency is added.
+
+The same check compares the lockfile with every `package.json` and with what the
+npm registry publishes; the list is in
+[`SECURITY-PIPELINE.md`](../SECURITY-PIPELINE.md#new-dependencies-the-register-gate).
 
 ### Too young: the cooldown
 
 The same check fails a pull request whose lockfile adds or changes any package
 version, direct or transitive, published less than `minReleaseAgeDays`
-(14, in `lockfile-review.json`) before the run. It is the same cooldown that
-Renovate and npm apply, checked on whatever wrote the lockfile.
+(14, in `lockfile-review.json`) before the run. A package that is bundled in the
+tarball of another one counts too. It is the same cooldown that Renovate and npm
+apply, checked on whatever wrote the lockfile.
 
 ### When it cannot wait
 

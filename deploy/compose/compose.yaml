@@ -5,6 +5,9 @@
 #   docker compose --profile own up -d   # with a local Keycloak, Operaton, PostgreSQL
 #   docker compose up -d                 # with your own (or our) services, set in .env
 #
+# The RONL Business API is opt-in: add --profile rba to either command, e.g.
+#   docker compose --profile own --profile rba up -d
+#
 # Every setting comes from .env. Our three images are pinned there; the
 # third-party images are pinned here, by version and digest.
 
@@ -30,6 +33,9 @@ services:
       EDITOR_URL: ${EDITOR_URL:?set EDITOR_URL in .env}
       LOCAL_KEYCLOAK_URL: ${LOCAL_KEYCLOAK_URL:?set LOCAL_KEYCLOAK_URL in .env}
       LOCAL_OPERATON_URL: ${LOCAL_OPERATON_URL:?set LOCAL_OPERATON_URL in .env}
+      # The RONL Business API's site (profile rba). Without the profile it
+      # answers 502, like the own profile's sites without theirs.
+      RBA_URL: ${RBA_URL:-http://rba.localhost}
       # Who reaches Keycloak's admin console and Operaton (see the Caddyfile).
       # Unset: private_ranges. Set but empty: no one.
       ADMIN_ALLOW: ${ADMIN_ALLOW-private_ranges}
@@ -66,8 +72,9 @@ services:
       DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-prod}
       # Where the backend is reached from outside: the explorer's origin.
       PUBLIC_URL: ${LDE_URL}
-      # The explorer, and the TTL editor, which calls this backend too.
-      CORS_ORIGIN: ${LDE_URL},${EDITOR_URL}
+      # The explorer, and the TTL editor and the RONL Business API's frontend,
+      # which call this backend too.
+      CORS_ORIGIN: ${LDE_URL},${EDITOR_URL},${RBA_URL:-http://rba.localhost}
       DATABASE_URL: ${DATABASE_URL:-}
       OPERATON_BASE_URL: ${OPERATON_BASE_URL:?set OPERATON_BASE_URL in .env}
       OPERATON_USERNAME: ${OPERATON_USERNAME:?set OPERATON_USERNAME in .env}
@@ -108,6 +115,7 @@ services:
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
       KEYCLOAK_CLIENT_ID: ${LDE_KEYCLOAK_CLIENT_ID:-linked-data-explorer}
       CPSV_EDITOR_URL: ${EDITOR_URL}
+      OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
     logging: *logging
 
   ttl-editor:
@@ -238,7 +246,10 @@ services:
 
   # Keycloak in development mode (start-dev: its own H2 database in the
   # keycloak-data volume). The realm ronl is imported on the first start only,
-  # with the two public clients set to LDE_URL and EDITOR_URL.
+  # with the three public clients set to LDE_URL, EDITOR_URL and RBA_URL.
+  # An installation that existed before RBA was switched on gets RBA's client
+  # from the one-shot rba-realm (profile rba), which also adds an RBA_URL the
+  # imported client does not list yet.
   keycloak:
     profiles: [own]
     image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
@@ -253,9 +264,11 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_PROXY: edge
       KC_HEALTH_ENABLED: "true"
-      # Read by the realm import (${LDE_URL} and ${EDITOR_URL} in the realm file).
+      # Read by the realm import (${LDE_URL}, ${EDITOR_URL} and ${RBA_URL} in
+      # the realm file). RBA_URL has a default, so an .env from before RBA works.
       LDE_URL: ${LDE_URL}
       EDITOR_URL: ${EDITOR_URL}
+      RBA_URL: ${RBA_URL:-http://rba.localhost}
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./keycloak/ronl-realm.json:/opt/keycloak/data/import/ronl-realm.json:ro
@@ -272,6 +285,310 @@ services:
       start_period: 30s
     depends_on:
       preflight:
+        condition: service_completed_successfully
+    logging: *logging
+
+  # ---- profile rba: the RONL Business API (opt-in) ---------------------------
+  # Its backend and frontend behind a third site, RBA_URL, in the same realm as
+  # the explorer and the editor. With --profile own as well, it uses the stack's
+  # PostgreSQL (database rba), Operaton and Keycloak, and the one-shots
+  # rba-database and rba-realm make an installation ready that existed before
+  # RBA was switched on. Without own, set RBA_DATABASE_URL, KEYCLOAK_URL and
+  # OPERATON_BASE_URL to your own services; the one-shots then skip. Every
+  # integration is stubbed or off; no Redis (/v1/health reports the cache down).
+
+  # Refuses to start RBA while one of its settings is missing, a placeholder or
+  # unresolvable. ANTHROPIC_API_KEY: a server (an https:// RBA_URL,
+  # compose.https.yaml, an HTTP_BIND other than the loopback address, or
+  # RBA_DEPLOYMENT_ENV=production) needs a real key and
+  # refuses the LLM stub; the local trial may run the stub without a key
+  # (RBA_LLM_STUB_ENABLED=true, RBA_DEPLOYMENT_ENV=trial, ANTHROPIC_API_KEY
+  # empty). It only looks host names up; it connects to nothing. With own it
+  # waits for the stack's services, whose names resolve only while they run.
+  rba-preflight:
+    profiles: [rba]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    entrypoint:
+      - sh
+      - -c
+      - |
+        fail=0
+        no() { echo "rba preflight: $$*" >&2; fail=1; }
+        lower() { printf '%s' "$$1" | tr 'A-Z' 'a-z'; }
+        # As RBA's backend reads a placeholder: lower case, letters and digits.
+        placeholder() {
+          case $$(lower "$$1" | tr -cd 'a-z0-9') in
+            '' | changeme* | your*here | placeholder | todo | secret | xxx | none | unset) return 0 ;;
+          esac
+          return 1
+        }
+        host_of() { h=$${1#*://}; h=$${h##*@}; h=$${h%%/*}; printf '%s' "$${h%:*}"; }
+
+        case $$RBA_URL in
+          http://*) host_port=$${RBA_URL#http://} ;;
+          https://*) host_port=$${RBA_URL#https://} ;;
+          *) host_port= ;;
+        esac
+        # As keycloak/rba-realm.sh checks it: an origin, in lower case, with
+        # a port of 1 to 5 digits if any. Change both together.
+        case $$host_port in
+          '' | [:.-]* | *: | *[!]A-Za-z0-9.:[-]*)
+            no "set RBA_URL in .env to an origin, http(s)://host[:port] with no path or trailing slash (got '$$RBA_URL')" ;;
+          *[ABCDEFGHIJKLMNOPQRSTUVWXYZ]*)
+            no "set RBA_URL in .env in lower case: Keycloak and CORS compare origins exactly (got '$$RBA_URL')" ;;
+          *)
+            case $$host_port in
+              \[*\]*) port_part=$${host_port#*\]} ;;
+              *:*) port_part=:$${host_port#*:} ;;
+              *) port_part= ;;
+            esac
+            case $$port_part in
+              '') ;;
+              :*)
+                case $${port_part#:} in
+                  '' | *[!0-9]* | ??????*)
+                    no "set RBA_URL in .env with a port of 1 to 5 digits after the host, if any (got '$$RBA_URL')" ;;
+                esac ;;
+              *) no "set RBA_URL in .env to an origin, http(s)://host[:port] with no path or trailing slash (got '$$RBA_URL')" ;;
+            esac ;;
+        esac
+
+        if placeholder "$$RBA_DB_PASSWORD"; then
+          no "set RBA_DB_PASSWORD in .env (generate one: openssl rand -hex 24)"
+        fi
+
+        server=
+        case $$RBA_URL in https://*) server="RBA_URL is https://" ;; esac
+        # Caddy's port published beyond this machine: reachable by others.
+        case $$HTTP_BIND in
+          127.0.0.1 | ::1 | \[::1\] | localhost) ;;
+          *) server="HTTP_BIND is $$HTTP_BIND" ;;
+        esac
+        [ "$$RBA_ON_SERVER" = true ] && server="compose.https.yaml is in use"
+        case $$(lower "$$RBA_DEPLOYMENT_ENV") in
+          prod | production) server="RBA_DEPLOYMENT_ENV is $$RBA_DEPLOYMENT_ENV" ;;
+        esac
+        stub=$$(lower "$$RBA_LLM_STUB_ENABLED")
+        if [ -n "$$server" ]; then
+          placeholder "$$ANTHROPIC_API_KEY" &&
+            no "set ANTHROPIC_API_KEY in .env: a server needs a real key ($$server)"
+          [ "$$stub" = true ] &&
+            no "RBA_LLM_STUB_ENABLED=true is for a local trial only; set it to false ($$server)"
+        elif [ "$$stub" = true ]; then
+          [ -n "$$ANTHROPIC_API_KEY" ] && placeholder "$$ANTHROPIC_API_KEY" &&
+            no "with RBA_LLM_STUB_ENABLED=true, leave ANTHROPIC_API_KEY empty or set a real key (the backend refuses a placeholder)"
+        elif placeholder "$$ANTHROPIC_API_KEY"; then
+          no "set ANTHROPIC_API_KEY in .env, or try RBA on this machine without a key: RBA_LLM_STUB_ENABLED=true, RBA_DEPLOYMENT_ENV=trial and ANTHROPIC_API_KEY empty"
+        fi
+
+        for name in RBA_DATABASE_URL KEYCLOAK_URL OPERATON_BASE_URL; do
+          value=$$(printenv "$$name" || true)
+          host=$$(host_of "$$value")
+          if [ -z "$$value" ] || [ -z "$$host" ]; then
+            no "set $$name in .env"
+          elif ! getent hosts "$$host" >/dev/null 2>&1; then
+            no "$$name names host '$$host', which does not resolve here (without --profile own, set it to your own service)"
+          fi
+        done
+
+        if [ "$$fail" = 0 ]; then
+          if [ -n "$$server" ]; then echo "rba preflight: settings set (server: $$server)"
+          elif [ "$$stub" = true ]; then echo "rba preflight: settings set (local trial, LLM stub on)"
+          else echo "rba preflight: settings set (local trial)"; fi
+        fi
+        exit "$$fail"
+    environment:
+      RBA_URL: ${RBA_URL:-http://rba.localhost}
+      RBA_DB_PASSWORD: ${RBA_DB_PASSWORD:-}
+      RBA_DATABASE_URL: ${RBA_DATABASE_URL:-}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      OPERATON_BASE_URL: ${OPERATON_BASE_URL}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      RBA_LLM_STUB_ENABLED: ${RBA_LLM_STUB_ENABLED:-false}
+      RBA_DEPLOYMENT_ENV: ${RBA_DEPLOYMENT_ENV:-production}
+      # Caddy's address, as its ports mapping above reads it.
+      HTTP_BIND: ${HTTP_BIND:-127.0.0.1}
+      # compose.https.yaml sets it to true: that is a server.
+      RBA_ON_SERVER: "false"
+    depends_on:
+      caddy:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+        required: false
+      operaton:
+        condition: service_healthy
+        required: false
+    restart: "no"
+
+  # One-shot: the role and database rba, and in it the table audit_logs, in the
+  # stack's PostgreSQL (postgres/rba-database.sh). Runs only when this stack runs its own
+  # PostgreSQL (--profile own): it looks for the container by its compose name
+  # first, and otherwise exits 0 with "skipped". It never addresses anything but
+  # the service postgres. Idempotent.
+  rba-database:
+    profiles: [rba]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case $$OWN_CONTAINER in
+          -*) echo "rba-database: cannot tell whether this stack runs its own PostgreSQL: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
+        if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
+          echo "rba-database: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no PostgreSQL of its own (no --profile own); RBA_DATABASE_URL must name a database that exists"
+          exit 0
+        fi
+        exec sh /rba-database.sh
+    volumes:
+      - ./postgres/rba-database.sh:/rba-database.sh:ro
+    environment:
+      # Compose's default container name, <project>-<service>-1. The probe
+      # breaks if the service postgres gets a container_name, or is scaled.
+      OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-postgres-1
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      RBA_DB_PASSWORD: ${RBA_DB_PASSWORD:-}
+    depends_on:
+      rba-preflight:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+    logging: *logging
+
+  # One-shot: RBA's client, mappers and roles in the realm ronl of the stack's
+  # Keycloak (keycloak/rba-realm.sh), with the Keycloak image's kcadm.sh. Runs
+  # only when this stack runs its own Keycloak, as rba-database does; it
+  # addresses only the service keycloak, inside the network. Idempotent; adds
+  # RBA_URL to the client's URLs when missing, never removes one.
+  rba-realm:
+    profiles: [rba]
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case $$OWN_CONTAINER in
+          -*) echo "rba-realm: cannot tell whether this stack runs its own Keycloak: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
+        if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
+          echo "rba-realm: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no Keycloak of its own (no --profile own); add RBA's client to your realm yourself (see the guide)"
+          exit 0
+        fi
+        exec sh /rba-realm.sh
+    volumes:
+      - ./keycloak/rba-realm.sh:/rba-realm.sh:ro
+    environment:
+      # Compose's default container name, <project>-<service>-1. The probe
+      # breaks if the service keycloak gets a container_name, or is scaled.
+      OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-keycloak-1
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      RBA_URL: ${RBA_URL:-http://rba.localhost}
+    depends_on:
+      rba-preflight:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+        required: false
+    restart: "no"
+    logging: *logging
+
+  rba-backend:
+    profiles: [rba]
+    # Unset, the name says which setting is missing when the pull fails.
+    image: ${RBA_BACKEND_IMAGE:-rba_backend_image-is-not-set-in-the-env-file}
+    restart: unless-stopped
+    environment:
+      # The tier label on /v1/health; production also refuses the LLM stub.
+      DEPLOYMENT_ENV: ${RBA_DEPLOYMENT_ENV:-production}
+      # The origin RBA's frontend and API are reached at (/v1 is the API).
+      PUBLIC_URL: ${RBA_URL:-http://rba.localhost}
+      CORS_ORIGIN: ${RBA_URL:-http://rba.localhost}
+      # Behind Caddy, which sets X-Forwarded-For and X-Forwarded-Proto.
+      # compose.https.yaml sets SECURE_COOKIES to true.
+      TRUST_PROXY: "true"
+      SECURE_COOKIES: "false"
+      DATABASE_URL: ${RBA_DATABASE_URL:-}
+      # The same engine and account as the explorer's backend.
+      OPERATON_BASE_URL: ${OPERATON_BASE_URL}
+      OPERATON_USERNAME: ${OPERATON_USERNAME}
+      OPERATON_PASSWORD: ${OPERATON_PASSWORD}
+      # Empty only with the LLM stub on a local trial (rba-preflight): the
+      # backend needs a value, and the stand-in reaches no model.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-llm-stub-without-an-anthropic-key}
+      LLM_STUB_ENABLED: ${RBA_LLM_STUB_ENABLED:-false}
+      # The explorer's backend inside the network, for the LDE bundle list.
+      LDE_API_URL: http://lde-backend:8080/v1
+      # The issuer the browser sees; KEYCLOAK_URL's host reaches Keycloak from
+      # here too (Caddy's network alias, own profile).
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      KEYCLOAK_CLIENT_ID: ronl-business-api
+      JWT_ISSUER: ${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM:-ronl}
+      JWT_AUDIENCE: ronl-business-api
+      VALIDSIGN_STUB_MODE: "true"
+      EDOCS_STUB_MODE: "true"
+      DOCCLE_STUB_MODE: "true"
+      MCP_ENABLED: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Console only: its rotating files under /app/logs would grow in the
+      # container's writable layer and be lost on every recreate.
+      LOG_FILE_ENABLED: "false"
+    healthcheck:
+      # Liveness only: /v1/health also probes Keycloak, Operaton and outside
+      # services, and answers 503 while one of them is down.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/v1/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    depends_on:
+      rba-preflight:
+        condition: service_completed_successfully
+      rba-database:
+        condition: service_completed_successfully
+      rba-realm:
+        condition: service_completed_successfully
+      lde-backend:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+        required: false
+      operaton:
+        condition: service_healthy
+        required: false
+      keycloak:
+        condition: service_healthy
+        required: false
+    logging: *logging
+
+  rba-frontend:
+    profiles: [rba]
+    image: ${RBA_FRONTEND_IMAGE:-rba_frontend_image-is-not-set-in-the-env-file}
+    restart: unless-stopped
+    environment:
+      API_URL: ${RBA_URL:-http://rba.localhost}/v1
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      KEYCLOAK_CLIENT_ID: ronl-business-api
+      # The browser calls the explorer's backend for the LDE bundle list.
+      LDE_API_URL: ${LDE_URL}/v1
+      # Cockpit links. Images up to 2026.12.4 ignore it; later ones require it.
+      OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
+    depends_on:
+      rba-preflight:
         condition: service_completed_successfully
     logging: *logging
 

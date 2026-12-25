@@ -61,6 +61,20 @@
 	reverse_proxy ttl-editor:8080
 }
 
+# The RONL Business API (profile rba), on an origin of its own: its backend's
+# routes (/v1; the frontend's API_URL is RBA_URL/v1) go to the backend,
+# everything else to its frontend. Without the profile these upstreams do not
+# exist and the site answers 502, like the own profile's sites below.
+{$RBA_URL} {
+	@backend path /v1/*
+	handle @backend {
+		reverse_proxy rba-backend:8080
+	}
+	handle {
+		reverse_proxy rba-frontend:8080
+	}
+}
+
 # The own profile's Keycloak and Operaton. Without the profile these upstreams
 # do not exist and the two sites answer 502; the browser and the backend then
 # use the KEYCLOAK_URL and OPERATON_URL set in .env instead. The browser and the
