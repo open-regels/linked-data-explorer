@@ -12,6 +12,7 @@ const SETTINGS = {
   keycloakRealm: 'ronl',
   keycloakClientId: 'linked-data-explorer',
   cpsvEditorUrl: 'https://cpsv-editor.example.com',
+  operatonUrl: 'https://operaton.example.com',
 };
 
 function configure(settings: Record<string, string>) {

@@ -203,6 +203,28 @@ describe('ChainComposer', () => {
     expect(screen.getByText('via leeftijd')).toBeTruthy();
   });
 
+  test('the cockpit link opens the engine this explorer is configured for (ronl-business-api#547)', () => {
+    const configured = window.__LDE_CONFIG__;
+    try {
+      window.__LDE_CONFIG__ = { ...configured!, operatonUrl: 'https://engine.example/' };
+      render(
+        <ChainComposer
+          chain={[dmn({ isDrd: true, deploymentId: 'deploy-1' })]}
+          onRemoveDmn={vi.fn()}
+          onClearChain={vi.fn()}
+          validation={null}
+          endpoint="https://sparql.example"
+        />
+      );
+      expect(screen.getByTitle('View in Operaton Cockpit')).toHaveProperty(
+        'href',
+        'https://engine.example/operaton/app/cockpit/default/#/decision-definition/age-check'
+      );
+    } finally {
+      window.__LDE_CONFIG__ = configured;
+    }
+  });
+
   test('an isDrd DMN shows its title, a DRD badge, and the Operaton cockpit link', () => {
     render(
       <ChainComposer

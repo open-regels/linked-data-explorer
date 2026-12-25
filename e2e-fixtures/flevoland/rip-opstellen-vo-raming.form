@@ -1,0 +1,65 @@
+{
+  "e2eFixture": true,
+  "schemaVersion": 16,
+  "type": "default",
+  "id": "rip-opstellen-vo-raming",
+  "executionPlatform": "Camunda Platform",
+  "executionPlatformVersion": "7.21.0",
+  "components": [
+    {
+      "id": "Text_Header",
+      "type": "text",
+      "text": "# Draw up the VO cost estimate"
+    },
+    {
+      "id": "Text_Intro",
+      "type": "text",
+      "text": "Prepare the VO cost estimate from the project estimate format, the risk file, the quantity determination and the MBVI estimate."
+    },
+    {
+      "id": "Field_FormatProjectramingVersie",
+      "type": "textfield",
+      "label": "Project estimate format version",
+      "key": "formatProjectramingVersie"
+    },
+    {
+      "id": "Field_RisicodossierReferentie",
+      "type": "textfield",
+      "label": "Risk file reference",
+      "key": "risicodossierReferentie",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "id": "Field_MbviRamingReferentie",
+      "type": "textfield",
+      "label": "MBVI estimate reference",
+      "key": "mbviRamingReferentie",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "id": "Field_OpgesteldDoor",
+      "type": "textfield",
+      "label": "Drawn up by (cost and contract specialist)",
+      "key": "opgesteldDoor",
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "id": "Field_RamingToelichting",
+      "type": "textarea",
+      "label": "Notes and assumptions",
+      "key": "ramingToelichting"
+    },
+    {
+      "id": "Button_Submit",
+      "type": "button",
+      "label": "Submit",
+      "action": "submit"
+    }
+  ]
+}

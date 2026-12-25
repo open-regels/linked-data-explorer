@@ -2,6 +2,142 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.8",
+      "status": "Released",
+      "date": "25 dec 2026",
+      "scope": "frontend",
+      "commits": [
+        {
+          "sha": "0680fab",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The Cockpit link opens the environment's own engine",
+          "details": [
+            "\"View in Operaton Cockpit\" in the chain builder always opened the shared engine, whatever engine the explorer was deployed for. It now follows the engine the explorer is configured for. Acceptance has its own engine since 25 December 2026 (ronl-business-api#547).",
+            "Action for anyone running the lde-frontend image: set the new required setting OPERATON_URL, the engine's base URL without /engine-rest, before updating. Without it the container refuses to start and names the setting. In a build the setting is VITE_OPERATON_URL. The compose stack passes the OPERATON_URL it already had in .env, so nothing changes there.",
+            "The acceptance and production workflows check the value before a deploy. The compose stack also passes OPERATON_URL to rba-frontend, whose next image requires it."
+          ]
+        },
+        {
+          "sha": "13a4fcf",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The E2E fixtures hold all twelve RIP phases",
+          "details": [
+            "Acceptance has its own Operaton engine, which the acceptance backend fills from e2e-fixtures/. Only three of the twelve RIP phases were in there. The nine others (2.3, 3.1, 3.2, 4.1, 5.1 to 5.4 and 6.1) are added with their forms and documents, as exact copies of the files in examples/. The backend deploys them by itself; /v1/health shows the state under e2eFixtures. Production does not use the fixtures (ronl-business-api#547).",
+            "The tests check that all twelve phases are listed with every form and document their models name, and that the copies stay the same as the examples."
+          ]
+        },
+        {
+          "sha": "348132e",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The origin and hash of every npm package are checked",
+          "details": [
+            "The required check lockfile-review now verifies that every package in package-lock.json is the npm registry's own tarball of the name and version it is listed under, with the hash the registry publishes. Bundled packages get the 14-day check too, and new aliases and links are listed for the reviewer.",
+            "The root and every workspace package.json are compared with the lockfile's copy, and a difference blocks. The check also fails on a second npm lockfile, an npm-shrinkwrap.json, or one of its input files not being a regular file in git. When it cannot run, its comment on the pull request says so.",
+            "This covers the route from package.json to the downloaded tarball for ICTU recommendations 1 and 9 (#248, #250). A lockfile edited by hand has to be regenerated with npm."
+          ]
+        },
+        {
+          "sha": "960fdde",
+          "author": "renovate[bot]",
+          "type": "fix",
+          "subject": "Frontend dependencies updated (#479)",
+          "details": [
+            "@bpmn-io/properties-panel, used by the BPMN Modeler's properties panel, goes from ^3.60.2 to ^3.61.0 and brings newer CodeMirror packages with it. The rest are development dependencies: prettier, typescript-eslint, @types/node and @testing-library/user-event."
+          ]
+        },
+        {
+          "sha": "006a761",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The compose stack creates RBA's audit log table, and the guide walks through a permit application",
+          "details": [
+            "RBA's backend image does not create its audit_logs table, so audit entries were lost while requests went on working (ronl-business-api#602). The rba-database one-shot now creates the table and its five indexes when they are missing. An organisation with its own database creates the table itself; the guide says how.",
+            "The organisation guide gains a step-by-step walkthrough of the Tree Felling permit: create the users, deploy the process from the BPMN Modeler and its four decisions from the TTL editor, apply as a citizen and decide as a caseworker."
+          ]
+        },
+        {
+          "sha": "76a2464",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "RBA's start-up checks in the compose stack are stricter",
+          "details": [
+            "rba-preflight now also treats a public HTTP_BIND as a server, and then refuses a placeholder ANTHROPIC_API_KEY and the LLM stub. RBA_URL must be a lower-case origin with a numeric port, if any, because an upper-case value broke sign-in and CORS without a clear error.",
+            "rba-backend no longer writes log files inside its container; the console output is the log. rba-realm.sh refuses KCADM_TIMEOUT=0. The one-shots name the container they probed when they skip.",
+            "The guide drops --wait from the start commands and adds --profile rba to every stop command: without it, RBA's containers and the network are left running."
+          ]
+        },
+        {
+          "sha": "c01b916",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The organisation guide covers RBA",
+          "details": [
+            "docs/organisation-guide.md describes running the Linked Data Explorer, the TTL editor and the RONL Business API together: a local trial, a server, your own services, users and roles, tenants, a first process, upgrading and the current limits. RBA is optional, and every addition for it is marked, so an organisation without it reads the same path as before."
+          ]
+        },
+        {
+          "sha": "1bc6fe8",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The rba-realm one-shot can no longer hang at sign-in",
+          "details": [
+            "On some starts kcadm waited forever at its password prompt, so docker compose up never returned. The sign-in passes the password as an option again, which makes it visible in the process list of that short-lived container while it signs in; Keycloak 23 offers no other way without a prompt.",
+            "Every kcadm call now has a time limit (KCADM_TIMEOUT, 60 seconds by default), and a call that runs over stops the one-shot with a message."
+          ]
+        },
+        {
+          "sha": "d8d4cb9",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The compose stack can run the RONL Business API, as the optional profile rba",
+          "details": [
+            "deploy/compose can now run the RONL Business API (RBA) next to the Linked Data Explorer and the TTL editor, with --profile rba. One sign-in covers all three. RBA's integrations (ValidSign, eDOCS, Doccle, MCP) are stubbed or off. Without the profile the same services run as before.",
+            "With the profile own as well, two one-shots prepare a fresh or existing installation: rba-database creates the role and database, and rba-realm adds the client, mappers and roles. They create what is missing and remove nothing. A server needs a real ANTHROPIC_API_KEY; a local trial can use the LLM stub.",
+            "For operators: RBA_URL is read even without the profile, because Keycloak writes it into the realm on its first start. On a server, set it to RBA's future origin before that first start. The other new settings are in .env.example: RBA_BACKEND_IMAGE, RBA_FRONTEND_IMAGE, RBA_DB_PASSWORD, RBA_DATABASE_URL, ANTHROPIC_API_KEY, RBA_LLM_STUB_ENABLED and RBA_DEPLOYMENT_ENV."
+          ]
+        },
+        {
+          "sha": "576b107",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The stack realm has RBA's client and roles",
+          "details": [
+            "The compose stack's realm ronl now has the public client ronl-business-api, with PKCE and its token mappers, and the roles citizen, caseworker and admin. It adds no users or identity providers.",
+            "Keycloak imports the realm file only on a fresh volume. For an existing realm, keycloak/rba-realm.sh adds what is missing."
+          ]
+        },
+        {
+          "sha": "68dff02",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lint-staged updated to ^17.7.0 (#486)",
+          "details": ["Development dependency only; no runtime effect."]
+        },
+        {
+          "sha": "3c7abbe",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The compose stack runs the TTL editor of v2026.12.5",
+          "details": [
+            "TTL_EDITOR_IMAGE in deploy/compose/.env.example pins ttl-editor 2026.12.5 by tag and digest. That editor keeps the earlier versions of a service's rules when it publishes, and writes an object or list as outcome as valid Turtle (ttl-editor#339). Organisations that copied the file earlier keep their own pins; the guide's \"Upgrading\" section says how to move them."
+          ]
+        },
+        {
+          "sha": "d3e3b02",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The compose stack and the stack action run the LDE images of v2026.12.7",
+          "details": [
+            "deploy/compose/.env.example pins lde-backend and lde-frontend 2026.12.7 by tag and digest, and the stack action starts the same backend by default. Publishing a service again there replaces its graph in TriplyDB instead of adding a second one (#480)."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.7",
       "status": "Released",
       "date": "19 dec 2026",
@@ -5361,7 +5497,7 @@
           "type": "fix",
           "subject": "Point local dev at the ronl-operaton container, and check for it in docker:check",
           "details": [
-            "docker:check now verifies the ronl-operaton container (from the ronl-business-api stack) alongside ronl-postgres. OPERATON_BASE_URL / VITE_OPERATON_BASE_URL for local dev now point at localhost:8081, matching the container's published port, instead of the remote operaton.open-regels.nl instance."
+            "docker:check now verifies the ronl-operaton container (from the ronl-business-api stack) alongside ronl-postgres. OPERATON_BASE_URL / VITE_OPERATON_BASE_URL for local dev now point at localhost:8081, matching the container's published port, instead of the remote shared instance."
           ]
         }
       ]

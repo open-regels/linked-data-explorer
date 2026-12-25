@@ -447,10 +447,35 @@ section of the comment and job summary. The quarterly review lists open
 overrides, replacements and the previous quarter's security exceptions until
 they are dealt with.
 
-Two limits are known: the job runs the pull request's own copy of the gate, and
+The same job also fails on:
+
+- a package whose address in the lockfile is not the npm registry's own tarball
+  of the name and version it is listed under, or that has no integrity hash.
+  Only a package that is inside the tarball of another one, which lists it in
+  `bundleDependencies`, may be without both; its version gets the cooldown
+  check like any other;
+- another address, hash or `bundleDependencies` for a version that was already
+  there, or a hash or `bundleDependencies` of a new version that differs from
+  what the registry publishes;
+- a link to anything but a directory of this repository that the lockfile
+  describes, such as a workspace, or a package with a lockfile of its own;
+- dependencies in `package.json` that differ from the lockfile's copy of them.
+  Every workspace is compared with its own `package.json`, and those files
+  decide which dependencies are direct;
+- a second npm lockfile, or an `npm-shrinkwrap.json`, anywhere in the
+  repository;
+- a `package.json`, `package-lock.json`, `lockfile-review.json` or
+  `dependency-register.json` that is not a regular file in git, but a symbolic
+  link for example;
+- a lockfile, `package.json` or register it cannot read.
+
+New aliases (a directory that holds a package of another name) and new links are
+listed for the reviewer and do not fail the check. When the check stops before
+the comparison, the comment says that it could not run and links to the job log.
+
+One limit is known: the job runs the pull request's own copy of the gate, and
 the rulesets require no approvals, so a pull request can weaken the gate by
-editing it; and a lockfile entry hand-marked `"inBundle": true` skips the
-origin, integrity and cooldown checks. Both show in the diff.
+editing it. That shows in the diff.
 
 ## Version currency
 
