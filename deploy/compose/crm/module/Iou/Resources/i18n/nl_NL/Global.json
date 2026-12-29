@@ -1,0 +1,21 @@
+{
+    "scopeNames": {
+        "Account": "Organisatie",
+        "Contact": "Contact",
+        "Meeting": "Afspraak"
+    },
+    "scopeNamesPlural": {
+        "Account": "Organisaties",
+        "Contact": "Contacten",
+        "Meeting": "Afspraken"
+    },
+    "links": {
+        "account": "Organisatie",
+        "accounts": "Organisaties",
+        "meetings": "Afspraken"
+    },
+    "fields": {
+        "account": "Organisatie",
+        "accounts": "Organisaties"
+    }
+}

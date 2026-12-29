@@ -75,6 +75,12 @@
 	}
 }
 
+# The CRM (profile crm), on an origin of its own. Without the profile it answers
+# 502. EspoCRM sets its own security headers.
+{$CRM_URL} {
+	reverse_proxy crm-web:80
+}
+
 # The own profile's Keycloak and Operaton. Without the profile these upstreams
 # do not exist and the two sites answer 502; the browser and the backend then
 # use the KEYCLOAK_URL and OPERATON_URL set in .env instead. The browser and the

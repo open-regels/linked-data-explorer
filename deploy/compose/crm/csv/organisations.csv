@@ -1,0 +1,3 @@
+name;relationTypes;relationStatus;importance;emailAddress;phoneNumber;website;billingAddressStreet;billingAddressPostalCode;billingAddressCity;lastReviewAt;nextReviewAt;description
+Voorbeeld Waterschap;institution,partner;active;high;info@waterschap.example.org;;https://waterschap.example.org;Dijkweg 1;1234 AB;Voorbeeldstad;2026-11-02;2027-02-01;Verwijder deze regel
+Voorbeeld Leverancier;supplier;prospect;normal;info@leverancier.example.org;;;;;Voorbeeldstad;;2027-01-15;Verwijder deze regel

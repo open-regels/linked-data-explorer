@@ -8,7 +8,7 @@ the origins, each service, RBA's tenants, upgrading) is in
 
 | File                             | What it is                                                                                                     |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `compose.yaml`                   | The stack: Caddy, the backend, the explorer, the editor; profiles `own` and `rba`                              |
+| `compose.yaml`                   | The stack: Caddy, the backend, the explorer, the editor; profiles `own`, `rba` and `crm`                       |
 | `compose.https.yaml`             | Added with `-f` on a server: Caddy on ports 80 and 443 for automatic HTTPS                                     |
 | `.env.example`                   | Every setting, with the images pinned by tag and digest                                                        |
 | `Caddyfile`                      | One site per URL in `.env`                                                                                     |
@@ -16,6 +16,9 @@ the origins, each service, RBA's tenants, upgrading) is in
 | `keycloak/rba-realm.sh`          | Adds RBA's client, mappers and roles to an existing realm `ronl` (one-shot `rba-realm`)                        |
 | `postgres/init-databases.sh`     | Creates the databases `lde` and `operaton` on the first start                                                  |
 | `postgres/rba-database.sh`       | Creates the role and database `rba` when missing (one-shot `rba-database`)                                     |
+| `crm/`                           | The CRM: its start script, preflight, IOU's module for EspoCRM, example data and CSV templates                 |
+| `keycloak/crm-realm.sh`          | Adds the CRM's client, mappers and roles to the realm (one-shot `crm-realm`)                                   |
+| `postgres/crm-database.sh`       | Creates the role and database `crm` when missing (one-shot `crm-database`)                                     |
 | `operaton-engine-rest.caddy`     | Public read and evaluate paths of Operaton; copied unchanged from ronl-business-api                            |
 | `operaton/provision-accounts.sh` | Creates Operaton's read-only `publicReader`; copied unchanged from ronl-business-api                           |
 
@@ -64,6 +67,13 @@ exited as a failure). Then open <http://rba.localhost> too. An RBA user needs th
 and a `municipality` that is one of RBA's tenants, such as `flevoland`: see "RBA
 users: caseworkers and citizens" and "RBA: tenants and a first process" in the
 guide. Stop with `docker compose --profile own --profile rba down`.
+
+### With the CRM
+
+The CRM is opt-in as well: replace the `change-me-` values of `CRM_DB_PASSWORD`,
+`CRM_ADMIN_PASSWORD` and `CRM_OIDC_CLIENT_SECRET`, add `--profile crm` and open
+<http://crm.localhost>. A user needs the realm role `crm-user` or `crm-admin`. See
+"The CRM" in the guide.
 
 ## Other set-ups
 

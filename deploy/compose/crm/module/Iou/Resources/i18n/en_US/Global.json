@@ -1,0 +1,16 @@
+{
+    "scopeNames": {
+        "Account": "Organisation"
+    },
+    "scopeNamesPlural": {
+        "Account": "Organisations"
+    },
+    "links": {
+        "account": "Organisation",
+        "accounts": "Organisations"
+    },
+    "fields": {
+        "account": "Organisation",
+        "accounts": "Organisations"
+    }
+}

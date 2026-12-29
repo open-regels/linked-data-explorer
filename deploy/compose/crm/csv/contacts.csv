@@ -1,0 +1,3 @@
+firstName;lastName;accountName;title;emailAddress;phoneNumber;decisionRole;preferredChannel;description
+Sanne;Voorbeeld;Voorbeeld Waterschap;Programmamanager;s.voorbeeld@waterschap.example.org;;decision-maker;teams;Verwijder deze regel
+Omar;Voorbeeld;Voorbeeld Leverancier;Accountmanager;o.voorbeeld@leverancier.example.org;;advisor;email;Verwijder deze regel

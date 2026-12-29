@@ -20,6 +20,8 @@ one RBA setting that is read without the profile, `RBA_URL`, has a default that
 works; see [RBA_URL before the first start](#rba_url-before-the-first-start)
 if you run on a server.
 
+**A CRM is opt-in too**, with the profile `crm`: see [The CRM](#the-crm).
+
 ## Contents
 
 - [What runs where](#what-runs-where)
@@ -29,6 +31,7 @@ if you run on a server.
 - [Each service: your own or ours](#each-service-your-own-or-ours)
 - [Keycloak](#keycloak)
 - [RBA: tenants and a first process](#rba-tenants-and-a-first-process)
+- [The CRM](#the-crm)
 - [The settings](#the-settings)
 - [Logs](#logs)
 - [Upgrading](#upgrading)
@@ -836,6 +839,137 @@ things the stack works around:
   `publicReader`, which belongs to no tenant, so it does not list processes
   deployed for a tenant, such as those RBA uses.
 
+## The CRM
+
+**The CRM is opt-in.** With the compose profile `crm` the stack also runs
+[EspoCRM](https://www.espocrm.com/) (AGPL-3.0), set up for organisations and the
+people in them: contacts, meetings, calls and tasks. It has its own site,
+`CRM_URL`, its own database, and signs in through the same Keycloak realm as the
+other apps. Without the profile nothing of it starts. It does not send or read
+mail.
+
+### Switch it on
+
+Copy the CRM block of `.env.example` into your `.env`, replace its three
+`change-me-` values (`openssl rand -hex 24`), and start:
+
+```
+docker compose --profile own --profile crm up -d
+```
+
+Add `--profile rba` if you run RBA. The first start takes about a minute. Then
+open <http://crm.localhost>. `crm-preflight` refuses to start the CRM while a
+setting is missing or a placeholder; `docker compose logs crm-preflight` says
+which.
+
+| Container                   | What it does                                                             |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `crm-web`                   | EspoCRM; each start applies the address and the sign-in from `.env`      |
+| `crm-jobs`                  | Its scheduled jobs: reminders, clean-up, large imports                   |
+| `crm-preflight`             | One-shot: checks the settings                                            |
+| `crm-database`, `crm-realm` | One-shots, with `own`: add the database, and Keycloak's client and roles |
+
+What IOU adds to EspoCRM (fields, layouts, Dutch and English labels, roles) is
+the module in `deploy/compose/crm/module/Iou`. `crm-web` puts a fresh copy in
+place at each start, so change nothing in the copy inside the container.
+
+To show a CRM card on RBA's landing page, set `RBA_CRM_URL=${CRM_URL}` in `.env`.
+That needs an RBA frontend image that knows the setting `CRM_URL`; an older image
+ignores it. The card is on Flevoland's landing page only.
+
+### Who gets in
+
+Give a user one of these realm roles, in Keycloak or through a role mapper on
+your identity provider:
+
+| Role        | May                                                                     |
+| ----------- | ----------------------------------------------------------------------- |
+| `crm-user`  | See, add and change every organisation, contact, meeting, call and task |
+| `crm-admin` | The same, and delete, import, export and change many records at once    |
+
+A user with neither role is refused, also one who comes in through an identity
+provider. A CRM account is made at the first sign-in; name, email address and
+rights follow Keycloak at every sign-in. A role taken away counts from the next
+sign-in, so within 12 hours. End the user's sessions in Keycloak to make it count
+at once.
+
+`CRM_IDP_HINT` takes everyone straight to one identity provider, past
+Keycloak's own sign-in page.
+
+There is one local account, `crmadmin` with `CRM_ADMIN_PASSWORD`, for EspoCRM's
+own settings: open the arrow on the sign-in page. It signs in from anywhere the
+site can be reached, so give it a long password.
+
+### Example data and your own data
+
+Load invented organisations, contacts, activities and tasks to try the CRM, and
+remove them again:
+
+```
+docker compose --profile crm exec -u www-data crm-web bin/command iou-mock-data load
+docker compose --profile crm exec -u www-data crm-web bin/command iou-mock-data remove
+```
+
+`remove` deletes the example records, with any changes and notes made on them.
+Records your users added stay.
+
+To bring in your own list, fill in the two CSV files in `deploy/compose/crm/csv/`:
+first `organisations.csv`, then `contacts.csv`, which finds the organisation by
+its exact name. Delete the example lines. A `crm-admin` imports them at
+`<CRM_URL>/#Import`: choose the kind of record and the file, set the field
+delimiter to `;` and the date format to that of your file (`YYYY-MM-DD` in the
+example), and check the columns on the next page. An import can be undone from its
+result page.
+
+| Column             | Values                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `relationTypes`    | one or more, with commas: `partner`, `supplier`, `stakeholder`, `institution`, `other` |
+| `relationStatus`   | `prospect`, `active`, `dormant`, `former`                                              |
+| `importance`       | `high`, `normal`, `low`                                                                |
+| `decisionRole`     | empty, `decision-maker`, `influencer`, `advisor`, `executor`, `informed`               |
+| `preferredChannel` | empty, `email`, `phone`, `teams`, `in-person`                                          |
+
+### Switch it off
+
+```
+docker compose --profile crm stop crm-web crm-jobs
+```
+
+Then leave `crm` out of your profiles, and empty `RBA_CRM_URL`. The site answers
+502; the data stays, and is there when you switch the CRM on again.
+
+### Back-up
+
+Back up the database and the three volumes together, with the CRM stopped:
+
+```
+docker compose --profile own exec -T postgres pg_dump -U postgres -Fc crm > crm.dump
+docker compose --profile crm run --rm --no-deps -T --entrypoint tar crm-jobs \
+  -czf - data custom client/custom > crm-files.tgz
+```
+
+To restore, with the CRM stopped:
+
+```
+docker compose --profile own exec -T postgres pg_restore -U postgres --clean --if-exists -d crm < crm.dump
+docker compose --profile crm run --rm --no-deps -T --entrypoint tar crm-jobs -xzf - < crm-files.tgz
+```
+
+### The CRM with your own services
+
+Without `own`, `crm-database` and `crm-realm` skip, and you prepare both:
+
+- **PostgreSQL 15 or later**: a role and an empty database it owns. Set
+  `CRM_DB_HOST`, and `CRM_DB_PORT`, `CRM_DB_NAME` and `CRM_DB_USER` if they are not
+  `5432`, `crm` and `crm`.
+- **Keycloak**: the realm roles `crm-user` and `crm-admin`, and a confidential
+  client `crm` with the secret in `CRM_OIDC_CLIENT_SECRET`, standard flow only,
+  redirect URI `<CRM_URL>/oauth-callback.php`, post-logout redirect URI
+  `<CRM_URL>` and backchannel logout URL
+  `<CRM_URL>/api/v1/Oidc/backchannelLogout`. It needs four mappers into the ID
+  token: `email`, `given_name`, `family_name`, and the realm roles as a
+  multivalued claim `crm_roles`. `keycloak/crm-realm.sh` holds the exact values.
+
 ## The settings
 
 The tables of every setting are in the main README: the LDE images under
@@ -995,7 +1129,8 @@ The `own` profile is for evaluation:
 - the backend uses Operaton's admin account (the only other account is the
   read-only `publicReader`), and with `rba` RBA signs in to Operaton with that
   same account for now;
-- PostgreSQL runs with the stack, and nothing backs it up;
+- PostgreSQL runs with the stack, and nothing backs it up (for the CRM's data,
+  see [Back-up](#back-up));
 - Keycloak 23 is end of life and gets no security fixes.
 
 **RBA on a server** needs a real `ANTHROPIC_API_KEY` and

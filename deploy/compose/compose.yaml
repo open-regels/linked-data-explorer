@@ -7,6 +7,7 @@
 #
 # The RONL Business API is opt-in: add --profile rba to either command, e.g.
 #   docker compose --profile own --profile rba up -d
+# So is the CRM: add --profile crm.
 #
 # Every setting comes from .env. Our three images are pinned there; the
 # third-party images are pinned here, by version and digest.
@@ -36,6 +37,8 @@ services:
       # The RONL Business API's site (profile rba). Without the profile it
       # answers 502, like the own profile's sites without theirs.
       RBA_URL: ${RBA_URL:-http://rba.localhost}
+      # The CRM's site (profile crm); without the profile it answers 502 too.
+      CRM_URL: ${CRM_URL:-http://crm.localhost}
       # Who reaches Keycloak's admin console and Operaton (see the Caddyfile).
       # Unset: private_ranges. Set but empty: no one.
       ADMIN_ALLOW: ${ADMIN_ALLOW-private_ranges}
@@ -587,9 +590,194 @@ services:
       LDE_API_URL: ${LDE_URL}/v1
       # Cockpit links. Images up to 2026.12.4 ignore it; later ones require it.
       OPERATON_URL: ${OPERATON_URL:?set OPERATON_URL in .env}
+      # The CRM card on the landing page; empty: no card. Images up to 2026.12.5
+      # ignore it.
+      CRM_URL: ${RBA_CRM_URL:-}
     depends_on:
       rba-preflight:
         condition: service_completed_successfully
+    logging: *logging
+
+  # ---- profile crm: a CRM for organisations and contacts (opt-in) --------------
+  # EspoCRM behind a site of its own, CRM_URL, with the sign-in of the realm ronl.
+  # crm/module holds what IOU adds to it: fields, layouts, Dutch and English
+  # labels, roles and the sign-in settings. With --profile own as well, it uses the
+  # stack's PostgreSQL (database crm) and Keycloak, and the one-shots crm-database
+  # and crm-realm add what it needs there. Without own, set CRM_DB_HOST and
+  # KEYCLOAK_URL to your own services; the one-shots then skip. Without the profile
+  # nothing of this starts; the data stays in the database and the crm- volumes.
+
+  # Refuses to start the CRM while one of its settings is missing, a placeholder or
+  # unresolvable (crm/preflight.sh). Waits for the stack's services with own,
+  # whose names resolve only while they run.
+  crm-preflight:
+    profiles: [crm]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    entrypoint: ["sh", "/preflight.sh"]
+    volumes:
+      - ./crm/preflight.sh:/preflight.sh:ro
+    environment:
+      CRM_URL: ${CRM_URL:-http://crm.localhost}
+      CRM_DB_HOST: ${CRM_DB_HOST:-postgres}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD:-}
+      CRM_ADMIN_PASSWORD: ${CRM_ADMIN_PASSWORD:-}
+      CRM_OIDC_CLIENT_SECRET: ${CRM_OIDC_CLIENT_SECRET:-}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+    depends_on:
+      caddy:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+    logging: *logging
+
+  # One-shot: the role and database crm in the stack's PostgreSQL
+  # (postgres/crm-database.sh). Skips when this stack runs no PostgreSQL of its own,
+  # found out as in rba-database. Idempotent.
+  crm-database:
+    profiles: [crm]
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case $$OWN_CONTAINER in
+          -*) echo "crm-database: cannot tell whether this stack runs its own PostgreSQL: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
+        if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
+          echo "crm-database: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no PostgreSQL of its own (no --profile own); CRM_DB_HOST must name a server that has the database"
+          exit 0
+        fi
+        exec sh /crm-database.sh
+    volumes:
+      - ./postgres/crm-database.sh:/crm-database.sh:ro
+    environment:
+      OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-postgres-1
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD:-}
+    depends_on:
+      crm-preflight:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+        required: false
+    restart: "no"
+    logging: *logging
+
+  # One-shot: the CRM's client, mappers and roles in the realm ronl of the stack's
+  # Keycloak (keycloak/crm-realm.sh). Skips when this stack runs no Keycloak of its
+  # own, found out as in rba-realm. Idempotent.
+  crm-realm:
+    profiles: [crm]
+    image: quay.io/keycloak/keycloak:23.0@sha256:14e99d6f5dd0516a5bdc82537b732cb85469ecdb15ad7fe5f11ff67521544db8
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case $$OWN_CONTAINER in
+          -*) echo "crm-realm: cannot tell whether this stack runs its own Keycloak: COMPOSE_PROJECT_NAME was empty, so the container name to look for is '$$OWN_CONTAINER'" >&2; exit 1 ;;
+        esac
+        if ! getent hosts "$$OWN_CONTAINER" >/dev/null 2>&1; then
+          echo "crm-realm: skipped, no container $$OWN_CONTAINER on this network, so this stack runs no Keycloak of its own (no --profile own); add the CRM's client to your realm yourself (see the guide)"
+          exit 0
+        fi
+        exec sh /crm-realm.sh
+    volumes:
+      - ./keycloak/crm-realm.sh:/crm-realm.sh:ro
+    environment:
+      OWN_CONTAINER: ${COMPOSE_PROJECT_NAME}-keycloak-1
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      CRM_URL: ${CRM_URL:-http://crm.localhost}
+      # Inside the network: Keycloak reports a sign-out from server to server.
+      CRM_LOGOUT_URL: http://crm-web/api/v1/Oidc/backchannelLogout
+      CRM_OIDC_CLIENT_SECRET: ${CRM_OIDC_CLIENT_SECRET:-}
+    depends_on:
+      crm-preflight:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+        required: false
+    restart: "no"
+    logging: *logging
+
+  # The first start installs EspoCRM, about a minute; every start applies the
+  # address and the sign-in settings below (crm/start.sh). CRM_ADMIN_PASSWORD and
+  # the database settings are stored on the first start only.
+  crm-web:
+    profiles: [crm]
+    image: &crm-image espocrm:10.0.11-apache@sha256:f20fbaad7d54771c1b6062bd6946d5cb50f4eb4cce232b8c7c4e08789f860e41
+    restart: unless-stopped
+    entrypoint: ["sh", "/iou-crm/start.sh"]
+    volumes:
+      - ./crm:/iou-crm:ro
+      - crm-data:/var/www/html/data
+      - crm-custom:/var/www/html/custom
+      - crm-client-custom:/var/www/html/client/custom
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Postgresql
+      ESPOCRM_DATABASE_HOST: ${CRM_DB_HOST:-postgres}
+      ESPOCRM_DATABASE_PORT: ${CRM_DB_PORT:-5432}
+      ESPOCRM_DATABASE_NAME: ${CRM_DB_NAME:-crm}
+      ESPOCRM_DATABASE_USER: ${CRM_DB_USER:-crm}
+      ESPOCRM_DATABASE_PASSWORD: ${CRM_DB_PASSWORD:-}
+      # The one local account, for the settings; everyone else uses Keycloak.
+      ESPOCRM_ADMIN_USERNAME: crmadmin
+      ESPOCRM_ADMIN_PASSWORD: ${CRM_ADMIN_PASSWORD:-}
+      ESPOCRM_SITE_URL: ${CRM_URL:-http://crm.localhost}
+      ESPOCRM_LANGUAGE: ${CRM_LANGUAGE:-nl_NL}
+      ESPOCRM_TIME_ZONE: Europe/Amsterdam
+      # Read by the module's command iou-setup.
+      CRM_URL: ${CRM_URL:-http://crm.localhost}
+      CRM_KEYCLOAK_URL: ${KEYCLOAK_URL}
+      # The own profile's Keycloak, used for a KEYCLOAK_URL on *.localhost only.
+      CRM_KEYCLOAK_LOCALHOST_URL: http://keycloak:8080
+      CRM_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ronl}
+      CRM_OIDC_CLIENT_SECRET: ${CRM_OIDC_CLIENT_SECRET:-}
+      CRM_IDP_HINT: ${CRM_IDP_HINT:-}
+    healthcheck:
+      # Answers only after start.sh is done.
+      test:
+        [
+          "CMD",
+          "php",
+          "-r",
+          "exit(@file_get_contents('http://127.0.0.1/') ? 0 : 1);",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 180s
+      start_interval: 5s
+    depends_on:
+      crm-preflight:
+        condition: service_completed_successfully
+      crm-database:
+        condition: service_completed_successfully
+      crm-realm:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+        required: false
+    logging: *logging
+
+  # EspoCRM's scheduled jobs (reminders, clean-up) and large imports.
+  crm-jobs:
+    profiles: [crm]
+    image: *crm-image
+    restart: unless-stopped
+    entrypoint: ["docker-daemon.sh"]
+    volumes:
+      - crm-data:/var/www/html/data
+      - crm-custom:/var/www/html/custom
+      - crm-client-custom:/var/www/html/client/custom
+    depends_on:
+      crm-web:
+        condition: service_healthy
     logging: *logging
 
 volumes:
@@ -597,3 +785,6 @@ volumes:
   caddy-config:
   postgres-data:
   keycloak-data:
+  crm-data:
+  crm-custom:
+  crm-client-custom:
